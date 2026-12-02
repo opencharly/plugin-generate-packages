@@ -2,7 +2,7 @@
 #
 # `go test ./...` runs the full plugin path (Kong parse → runGeneratePackages →
 # sdk/packagekit.Build) against the testdata fixture: it builds a real package per
-# requested format (deb/rpm/archlinux/apk/ipk), asserts the archlinux .PKGINFO
+# requested format (deb/rpm/archlinux), asserts the archlinux .PKGINFO
 # carries the injected optdepends, and asserts the per-variant plugin sets are
 # filtered into the package (default → charly with plugin-a+plugin-b, minimal →
 # charly-minimal with plugin-a only). The e2e IS the per-format package build +

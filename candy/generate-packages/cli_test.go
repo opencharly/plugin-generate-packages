@@ -25,7 +25,6 @@ func TestCliGrammar_Parse(t *testing.T) {
 		"--formats", "deb,rpm,archlinux",
 		"--out", "dist/",
 		"--signing-key", "key.gpg",
-		"--apk-signing-key", "key.rsa",
 	})
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -49,8 +48,8 @@ func TestCliGrammar_Parse(t *testing.T) {
 	if c.Out != "dist/" {
 		t.Errorf("Out = %q, want dist/", c.Out)
 	}
-	if c.SigningKey != "key.gpg" || c.APKKey != "key.rsa" {
-		t.Errorf("SigningKey/APKKey = %q/%q", c.SigningKey, c.APKKey)
+	if c.SigningKey != "key.gpg" {
+		t.Errorf("SigningKey = %q, want key.gpg", c.SigningKey)
 	}
 	// Optional flags default empty.
 	if c.MSIXPFX != "" || c.MSIXLogo != "" {
