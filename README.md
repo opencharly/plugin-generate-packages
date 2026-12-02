@@ -50,17 +50,21 @@ charly generate-packages \
   `alpine`, …) that a plugin's OS-level `distro:` sections resolve for. Without it,
   only OS-agnostic declarations apply, and a plugin declaring an OS-level section
   fails the build by name rather than having its packages dropped.
-- **`--variant`** selects the variant from `packaging.variants`; the package name
-  is `charly` for the format's `default_variant`, `charly-<variant>` otherwise.
-  The `--plugins` dir is filtered to the variant's plugin list.
+- **`--variant`** selects an entry of `packaging.variant` (default: the one keyed by
+  the packaging `name`). That variant packages as the plain name (`charly`); every
+  other variant `<v>` packages as `charly-<v>`. The `--plugins` dir is filtered to
+  the variant's `plugin` list; a plugin in its `depend` list contributes its
+  packages to `Depends` without being shipped.
 - **One `--arch` per invocation** — `--binary`/`--plugins` are arch-specific, so a
   distro workflow loops over `amd64`/`arm64`.
 - A variant naming a plugin absent from `--plugins` fails loudly.
 
 ## The `packaging:` section
 
-The `packaging:` section (spec `#Packaging`) declares the package metadata +
-per-variant plugin sets + per-format deps:
+The `packaging:` section (spec `#Packaging`, DESIGN D-CANDY-6) declares the package
+metadata, what core itself needs per package format (`depend`, keyed `deb`/`rpm`/
+`pac`/`apk`), one `variant` per package of the family, and per-format metadata that
+is not a dependency (`formats`, keyed by the nFPM format names):
 
 ```yaml
 packaging:
@@ -69,17 +73,20 @@ packaging:
   maintainer: OpenCharly <maintainers@opencharly.ai>
   homepage: https://opencharly.ai
   license: MIT
-  variants:
-    default:
+  depend:
+    deb: [podman]
+    pac: [podman]
+  variant:
+    charly:
       description: the default plugin set
-      plugins: [plugin-a, plugin-b]
+      plugin: [plugin-a, plugin-b]
     minimal:
       description: the minimal plugin set
-      plugins: [plugin-a]
+      plugin: [plugin-a]
   formats:
-    deb:
-      depends: [podman]
-      default_variant: default
+    archlinux:
+      optdepends:
+        libvirt: for VM management
 ```
 
 ## Development
