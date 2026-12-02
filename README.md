@@ -1,7 +1,7 @@
 # plugin-generate-packages
 
 The `charly generate-packages` command plugin — the single packaging engine for
-all nFPM formats (deb, rpm, apk, archlinux, ipk, msix), driven by the
+the nFPM formats deb, rpm, archlinux and msix, driven by the
 `packaging:` section of a charly candy's `charly.yml`.
 
 This plugin is the **command surface only**. Every nFPM/parsing/variant/
@@ -31,11 +31,10 @@ charly generate-packages \
   --version 2026.225.1200 \
   --arch amd64 \
   --variant full \
-  --formats deb,rpm,archlinux,apk,ipk \
+  --formats deb,rpm,archlinux \
   --os ubuntu \
   --out dist/ \
   [--signing-key key.gpg]        # deb/rpm; passphrase via NFPM_PASSPHRASE
-  [--apk-signing-key key.rsa]    # apk; passphrase via NFPM_APK_PASSPHRASE
   [--msix-pfx cert.pfx]          # msix (deferred); passphrase via NFPM_MSIX_PASSPHRASE
 ```
 
@@ -46,8 +45,8 @@ charly generate-packages \
   plugin declares in its candy (`<plugin>.candy.yml` in the `--plugins` dir,
   shipped by the charly release). This is DESIGN D-CANDY-6, implemented by
   `sdk/packagekit` `PluginDepends`. A listed plugin with no candy fails loudly.
-- **`--os`** names the target OS family (`ubuntu`, `debian`, `arch`, `fedora`,
-  `alpine`, …) that a plugin's OS-level `distro:` sections resolve for. Without it,
+- **`--os`** names the target OS family (`ubuntu`, `debian`, `arch`, `fedora`, …)
+  that a plugin's OS-level `distro:` sections resolve for. Without it,
   only OS-agnostic declarations apply, and a plugin declaring an OS-level section
   fails the build by name rather than having its packages dropped.
 - **`--variant`** selects an entry of `packaging.variant` (default: the one keyed by
@@ -63,7 +62,7 @@ charly generate-packages \
 
 The `packaging:` section (spec `#Packaging`, DESIGN D-CANDY-6) declares the package
 metadata, what core itself needs per package format (`depend`, keyed `deb`/`rpm`/
-`pac`/`apk`), one `variant` per package of the family, and per-format metadata that
+`pac`), one `variant` per package of the family, and per-format metadata that
 is not a dependency (`formats`, keyed by the nFPM format names):
 
 ```yaml

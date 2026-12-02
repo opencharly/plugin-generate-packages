@@ -14,7 +14,6 @@ fixture:
                 deb: [podman]
                 rpm: [podman]
                 pac: [podman]
-                apk: [podman]
             variant:
                 charly:
                     description: the default plugin set
@@ -28,5 +27,3 @@ fixture:
                 archlinux:
                     optdepends:
                         libvirt: for VM management
-                apk: {}
-                ipk: {}

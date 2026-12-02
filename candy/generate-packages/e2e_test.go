@@ -25,20 +25,20 @@ func TestGeneratePackagesE2E(t *testing.T) {
 	plugins := writeFakePlugins(t, dir)
 	out := filepath.Join(dir, "dist")
 
-	// Default variant, the five Linux formats (msix is deferred — no Windows binary).
+	// Default variant, the three Linux formats (msix is deferred — no Windows binary).
 	args := []string{
 		"--candy", "testdata/charly.yml",
 		"--binary", binary,
 		"--plugins", plugins,
 		"--version", "2026.225.1200",
 		"--arch", "amd64",
-		"--formats", "deb,rpm,archlinux,apk,ipk",
+		"--formats", "deb,rpm,archlinux",
 		"--out", out,
 	}
 	if err := runFromArgs(args); err != nil {
 		t.Fatalf("runFromArgs (default variant): %v", err)
 	}
-	for _, f := range []string{"charly_2026.225.1200_amd64.deb", "charly-2026.225.1200-1.x86_64.rpm", "charly-2026.225.1200-1-x86_64.pkg.tar.zst", "charly_2026.225.1200_x86_64.apk", "charly_2026.225.1200_x86_64.ipk"} {
+	for _, f := range []string{"charly_2026.225.1200_amd64.deb", "charly-2026.225.1200-1.x86_64.rpm", "charly-2026.225.1200-1-x86_64.pkg.tar.zst"} {
 		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
 			t.Errorf("expected package %s: %v", f, err)
 		}
@@ -275,6 +275,31 @@ func TestGeneratePackagesOSFlag(t *testing.T) {
 	for _, want := range []string{"depend = podman", "depend = pinentry"} {
 		if !strings.Contains(pkginfo, want) {
 			t.Errorf(".PKGINFO missing %q:\n%s", want, pkginfo)
+		}
+	}
+}
+
+// TestGeneratePackagesRefusesRetiredFormats — charly publishes no Alpine or OpenWrt
+// package any more (opencharly/opencharly#1419): the command fails on --formats apk
+// and --formats ipk instead of writing a package. The fixture still DECLARES both
+// formats, so the refusal comes from the unregistered packagers, not a missing entry.
+func TestGeneratePackagesRefusesRetiredFormats(t *testing.T) {
+	dir := t.TempDir()
+	binary := writeFakeBinary(t, dir)
+	plugins := writeFakePlugins(t, dir)
+	for _, format := range []string{"apk", "ipk"} {
+		out := filepath.Join(dir, "dist-"+format)
+		err := runFromArgs([]string{
+			"--candy", "testdata/charly-retired-formats.yml",
+			"--binary", binary,
+			"--plugins", plugins,
+			"--version", "2026.225.1200",
+			"--arch", "amd64",
+			"--formats", format,
+			"--out", out,
+		})
+		if err == nil {
+			t.Errorf("--formats %s succeeded; want an error (the %s format is retired)", format, format)
 		}
 	}
 }

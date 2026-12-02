@@ -23,11 +23,10 @@ type cli struct {
 	Release    string   `name:"release" help:"the package release (pkgrel) for a REPUBLISH of an already-shipped version; empty keeps the normal naming"`
 	Arch       string   `name:"arch" help:"GOARCH name (amd64/arm64)" required:""`
 	Variant    string   `name:"variant" help:"the variant name (default: the variant keyed by the packaging name)"`
-	OS         string   `name:"os" help:"the target OS family (e.g. ubuntu, debian, arch, fedora, alpine) the variant plugins' declared packages resolve for; empty = OS-agnostic declarations only (a plugin declaring OS-level packages then fails the build)"`
+	OS         string   `name:"os" help:"the target OS family (e.g. ubuntu, debian, arch, fedora) the variant plugins' declared packages resolve for; empty = OS-agnostic declarations only (a plugin declaring OS-level packages then fails the build)"`
 	Formats    []string `name:"formats" help:"the nFPM formats to build (default: all registered formats)" sep:","`
 	Out        string   `name:"out" help:"the output dir" required:""`
 	SigningKey string   `name:"signing-key" help:"deb/rpm GPG key file (passphrase via NFPM_PASSPHRASE)"`
-	APKKey     string   `name:"apk-signing-key" help:"apk RSA key file (passphrase via NFPM_APK_PASSPHRASE)"`
 	MSIXPFX    string   `name:"msix-pfx" help:"msix PFX cert file (passphrase via NFPM_MSIX_PASSPHRASE)"`
 	MSIXLogo   string   `name:"msix-logo" help:"msix logo file (required by the msix packager)"`
 }
@@ -39,7 +38,7 @@ func runFromArgs(args []string) error {
 	var c cli
 	k, err := kong.New(&c,
 		kong.Name("generate-packages"),
-		kong.Description("Build native packages (deb/rpm/apk/archlinux/ipk/msix) via nFPM, driven by the packaging: section of a charly candy's charly.yml."),
+		kong.Description("Build native packages (deb/rpm/archlinux/msix) via nFPM, driven by the packaging: section of a charly candy's charly.yml."),
 	)
 	if err != nil {
 		return fmt.Errorf("generate-packages: %w", err)
@@ -69,7 +68,6 @@ func runGeneratePackages(c *cli) error {
 		Formats:    c.Formats,
 		Out:        c.Out,
 		SigningKey: c.SigningKey,
-		APKKey:     c.APKKey,
 		MSIXPFX:    c.MSIXPFX,
 		MSIXLogo:   c.MSIXLogo,
 	}
