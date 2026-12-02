@@ -7,11 +7,13 @@ generate-packages:
             is the command surface only — every nFPM/parsing/variant/optdepends function
             lives in sdk/packagekit (shared with the sdk's localpkg replacement). On
             `charly generate-packages --candy … --binary … --plugins … --version … --arch …
-            [--variant …] [--formats …] --out …`, charly resolves this plugin's binary
-            (host-built from source, or baked into a deployed image) and fork/execs it in
-            CLI mode (sdk.Main → CliMain). The plugin reads ONLY the charly.yml's
-            `packaging:` section — no deps table, no PKGBUILD/spec/debian-control, no
-            other metadata resource. A variant naming a plugin absent from the `--plugins`
+            [--variant …] [--formats …] [--os …] --out …`, charly resolves this plugin's
+            binary (host-built from source, or baked into a deployed image) and fork/execs it
+            in CLI mode (sdk.Main → CliMain). The plugin reads the charly.yml's `packaging:`
+            section and, from the `--plugins` dir, each variant plugin's own candy
+            (`<plugin>.candy.yml`, shipped by the charly release) — a package's Depends is the
+            format's depends ∪ the OS packages those plugins declare (D-CANDY-6), resolved for
+            the `--os` family. No deps table, no PKGBUILD/spec/debian-control. A variant naming a plugin absent from the `--plugins`
             dir fails loudly (R4 — never a silently-dropped plugin).
         plugin:
             providers:

@@ -46,7 +46,8 @@ func TestGeneratePackagesE2E(t *testing.T) {
 
 	// The archlinux .PKGINFO: name/version/arch + the injected optdepends.
 	pkginfo, files, links := readPkg(t, filepath.Join(out, "charly-2026.225.1200-1-x86_64.pkg.tar.zst"))
-	for _, want := range []string{"pkgname = charly", "pkgver = 2026.225.1200", "arch = x86_64", "optdepend = libvirt: for VM management"} {
+	// depend: the format's own (core) depends ∪ the variant plugins' declared packages.
+	for _, want := range []string{"pkgname = charly", "pkgver = 2026.225.1200", "arch = x86_64", "optdepend = libvirt: for VM management", "depend = podman", "depend = gnupg"} {
 		if !strings.Contains(pkginfo, want) {
 			t.Errorf(".PKGINFO missing %q:\n%s", want, pkginfo)
 		}
@@ -145,7 +146,22 @@ func writeFakePlugins(t *testing.T, dir string) string {
 			t.Fatalf("write fake providers %s: %v", f, err)
 		}
 	}
+	// Each plugin's candy ships beside it, as a charly release ships it
+	// (opencharly/charly#1355). plugin-a declares a format-level package, which needs
+	// no --os; plugin-b declares none.
+	writeFakePluginCandy(t, plugins, "plugin-a", "        distro:\n            pac:\n                package: [gnupg]\n")
+	writeFakePluginCandy(t, plugins, "plugin-b", "")
 	return plugins
+}
+
+// writeFakePluginCandy writes <plugins>/<name>.candy.yml with the given package
+// declarations (indented under `candy:`).
+func writeFakePluginCandy(t *testing.T, plugins, name, decl string) {
+	t.Helper()
+	doc := name + ":\n    candy:\n        description: fake plugin\n" + decl
+	if err := os.WriteFile(filepath.Join(plugins, name+".candy.yml"), []byte(doc), 0o644); err != nil {
+		t.Fatalf("write fake candy %s: %v", name, err)
+	}
 }
 
 // readPkg reads an archlinux .pkg.tar.zst (zstd → tar) and returns the .PKGINFO
@@ -228,5 +244,37 @@ func TestGeneratePackagesReleaseFlag(t *testing.T) {
 	info, _, _ := readPkg(t, pkg)
 	if !strings.Contains(info, "pkgver = 2026.326.1922-2") {
 		t.Errorf(".PKGINFO does not carry the release:\n%s", info)
+	}
+}
+
+// TestGeneratePackagesOSFlag: a plugin declaring an OS-level section fails the
+// build without --os, naming the plugin, and with --os the package depends on that
+// section's packages (opencharly/sdk#680 PluginDepends, D-CANDY-6).
+func TestGeneratePackagesOSFlag(t *testing.T) {
+	dir := t.TempDir()
+	binary := writeFakeBinary(t, dir)
+	plugins := writeFakePlugins(t, dir)
+	writeFakePluginCandy(t, plugins, "plugin-a", "        distro:\n            arch:\n                package: [pinentry]\n")
+	base := []string{
+		"--candy", "testdata/charly.yml",
+		"--binary", binary,
+		"--plugins", plugins,
+		"--version", "2026.225.1200",
+		"--arch", "amd64",
+		"--formats", "archlinux",
+	}
+	err := runFromArgs(append(append([]string{}, base...), "--out", filepath.Join(dir, "no-os")))
+	if err == nil || !strings.Contains(err.Error(), "plugin-a declares OS-level packages") {
+		t.Fatalf("without --os: err = %v, want the plugin-a OS-level refusal", err)
+	}
+	out := filepath.Join(dir, "with-os")
+	if err := runFromArgs(append(append([]string{}, base...), "--os", "arch", "--out", out)); err != nil {
+		t.Fatalf("with --os arch: %v", err)
+	}
+	pkginfo, _, _ := readPkg(t, filepath.Join(out, "charly-2026.225.1200-1-x86_64.pkg.tar.zst"))
+	for _, want := range []string{"depend = podman", "depend = pinentry"} {
+		if !strings.Contains(pkginfo, want) {
+			t.Errorf(".PKGINFO missing %q:\n%s", want, pkginfo)
+		}
 	}
 }

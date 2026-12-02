@@ -23,6 +23,7 @@ type cli struct {
 	Release    string   `name:"release" help:"the package release (pkgrel) for a REPUBLISH of an already-shipped version; empty keeps the normal naming"`
 	Arch       string   `name:"arch" help:"GOARCH name (amd64/arm64)" required:""`
 	Variant    string   `name:"variant" help:"the variant name (default: the format's default_variant)"`
+	OS         string   `name:"os" help:"the target OS family (e.g. ubuntu, debian, arch, fedora, alpine) the variant plugins' declared packages resolve for; empty = OS-agnostic declarations only (a plugin declaring OS-level packages then fails the build)"`
 	Formats    []string `name:"formats" help:"the nFPM formats to build (default: all registered formats)" sep:","`
 	Out        string   `name:"out" help:"the output dir" required:""`
 	SigningKey string   `name:"signing-key" help:"deb/rpm GPG key file (passphrase via NFPM_PASSPHRASE)"`
@@ -64,6 +65,7 @@ func runGeneratePackages(c *cli) error {
 		Release:    c.Release,
 		Arch:       c.Arch,
 		Variant:    c.Variant,
+		OS:         c.OS,
 		Formats:    c.Formats,
 		Out:        c.Out,
 		SigningKey: c.SigningKey,
