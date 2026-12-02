@@ -32,14 +32,24 @@ charly generate-packages \
   --arch amd64 \
   --variant full \
   --formats deb,rpm,archlinux,apk,ipk \
+  --os ubuntu \
   --out dist/ \
   [--signing-key key.gpg]        # deb/rpm; passphrase via NFPM_PASSPHRASE
   [--apk-signing-key key.rsa]    # apk; passphrase via NFPM_APK_PASSPHRASE
   [--msix-pfx cert.pfx]          # msix (deferred); passphrase via NFPM_MSIX_PASSPHRASE
 ```
 
-- **`--candy` is the single metadata input** — the plugin reads the `packaging:`
-  section from it and builds from that + the flags.
+- **`--candy` is the package metadata input**: the plugin reads the `packaging:`
+  section from it and builds from that, the flags, and the variant plugins' own
+  candies.
+- **Depends** is the format's own depends plus the OS packages each variant
+  plugin declares in its candy (`<plugin>.candy.yml` in the `--plugins` dir,
+  shipped by the charly release). This is DESIGN D-CANDY-6, implemented by
+  `sdk/packagekit` `PluginDepends`. A listed plugin with no candy fails loudly.
+- **`--os`** names the target OS family (`ubuntu`, `debian`, `arch`, `fedora`,
+  `alpine`, …) that a plugin's OS-level `distro:` sections resolve for. Without it,
+  only OS-agnostic declarations apply, and a plugin declaring an OS-level section
+  fails the build by name rather than having its packages dropped.
 - **`--variant`** selects the variant from `packaging.variants`; the package name
   is `charly` for the format's `default_variant`, `charly-<variant>` otherwise.
   The `--plugins` dir is filtered to the variant's plugin list.
