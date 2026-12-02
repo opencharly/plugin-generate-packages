@@ -10,28 +10,23 @@ fixture:
             maintainer: OpenCharly <maintainers@opencharly.ai>
             homepage: https://opencharly.ai
             license: MIT
-            variants:
-                default:
+            depend:
+                deb: [podman]
+                rpm: [podman]
+                pac: [podman]
+                apk: [podman]
+            variant:
+                charly:
                     description: the default plugin set
-                    plugins: [plugin-a, plugin-b]
+                    plugin: [plugin-a, plugin-b]
                 minimal:
                     description: the minimal plugin set
-                    plugins: [plugin-a]
+                    plugin: [plugin-a]
             formats:
-                deb:
-                    depends: [podman]
-                    default_variant: default
-                rpm:
-                    depends: [podman]
-                    default_variant: default
+                deb: {}
+                rpm: {}
                 archlinux:
-                    depends: [podman]
                     optdepends:
                         libvirt: for VM management
-                    default_variant: default
-                apk:
-                    depends: [podman]
-                    default_variant: default
-                ipk:
-                    depends: []
-                    default_variant: default
+                apk: {}
+                ipk: {}
