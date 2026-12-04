@@ -133,7 +133,7 @@ zeros (`0013` → `13`) because semver rejects a leading-zero numeric segment.
 - `charly.yml` — the root project manifest (`discover: candy`).
 - `.github/workflows/ci.yml` / `release.yml` — the `go test` CI and the release
   asset publish.
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## Related
 
