@@ -29,8 +29,6 @@ import (
 //go:embed schema/*.cue
 var schemaFS embed.FS
 
-const calver = "2026.226.0001"
-
 // NewProvider returns the command provider for in-proc registration (compiled-in) or out-of-proc serving.
 func NewProvider() pb.ProviderServer { return &provider{} }
 
@@ -42,7 +40,7 @@ func NewProvider() pb.ProviderServer { return &provider{} }
 // args are pass-through CLI tokens, not a structured plugin_input — so the capability has no
 // InputDef.
 func NewMeta() pb.PluginMetaServer {
-	return sdk.NewMeta(calver,
+	return sdk.NewMeta(
 		[]sdk.ProvidedCapability{{Class: "command", Word: "generate-packages"}},
 		schemaFS)
 }
