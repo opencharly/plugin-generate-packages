@@ -12,7 +12,7 @@ import (
 // stderr is a package var so tests can capture the CLI's error output.
 var stderr io.Writer = os.Stderr
 
-// cli is the Kong grammar for `charly generate-packages`. The command args are
+// cli is the Kong grammar for `charly release-package`. The command args are
 // pass-through CLI tokens (a command has no structured plugin_input), so the grammar
 // is built host-side (externalCommandHolder) for both placements and parsed here.
 type cli struct {
@@ -37,7 +37,7 @@ type cli struct {
 func runFromArgs(args []string) error {
 	var c cli
 	k, err := kong.New(&c,
-		kong.Name("generate-packages"),
+		kong.Name("release-package"),
 		kong.Description("Build native packages (deb/rpm/archlinux/msix) via nFPM, driven by the packaging: section of a charly candy's charly.yml."),
 	)
 	if err != nil {

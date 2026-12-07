@@ -1,12 +1,12 @@
 generate-packages:
     candy:
         description: |-
-            External charly COMMAND-class plugin contributing the `generate-packages`
+            External charly COMMAND-class plugin contributing the `release-package`
             command: build native packages (deb/rpm/archlinux/msix) via nFPM,
             driven by the `packaging:` section of a charly candy's charly.yml. The plugin
             is the command surface only — every nFPM/parsing/variant/optdepends function
             lives in sdk/packagekit (shared with the sdk's localpkg replacement). On
-            `charly generate-packages --candy … --binary … --plugins … --version … --arch …
+            `charly release-package --candy … --binary … --plugins … --version … --arch …
             [--variant …] [--formats …] [--os …] --out …`, charly resolves this plugin's
             binary (host-built from source, or baked into a deployed image) and fork/execs it
             in CLI mode (sdk.Main → CliMain). The plugin reads the charly.yml's `packaging:`
@@ -17,14 +17,14 @@ generate-packages:
             dir fails loudly (R4 — never a silently-dropped plugin).
         plugin:
             providers:
-                - command:generate-packages
+                - command:release-package
             source: github.com/opencharly/plugin-generate-packages/candy/generate-packages
         plan:
             - # ADE check: a deterministic build-context check that does NOT depend on the
               # project context the `charly generate-packages` CLI needs. The full CLI
-              # end-to-end (`charly generate-packages …` → packages on disk) is exercised
+              # end-to-end (`charly release-package …` → packages on disk) is exercised
               # by the Go e2e (TestGeneratePackagesE2E) + the live R10.
-              check: the out-of-tree generate-packages command plugin ships a buildable Go module (go.mod + the provider main) the host can build + fork/exec; the full `charly generate-packages` end-to-end is exercised by the Go e2e + the live R10
+              check: the out-of-tree release-package command plugin ships a buildable Go module (go.mod + the provider main) the host can build + fork/exec; the full `charly release-package` end-to-end is exercised by the Go e2e + the live R10
               id: generate-packages-module-present
               context:
                 - build
