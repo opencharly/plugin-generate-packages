@@ -32,8 +32,8 @@ var schemaFS embed.FS
 // NewProvider returns the command provider for in-proc registration (compiled-in) or out-of-proc serving.
 func NewProvider() pb.ProviderServer { return &provider{} }
 
-// NewMeta advertises command:generate-packages via sdk.NewMeta → BuildCapabilities, together
-// with the plugin's OWN self-contained CUE schema (schema/generate-packages.cue) served over
+// NewMeta advertises command:release-package via sdk.NewMeta → BuildCapabilities, together
+// with the plugin's OWN self-contained CUE schema (schema/release-package.cue) served over
 // Describe — there is NO schema-less plugin — so the COMPILED-IN path registers it as a command
 // provider (buildUnitInProc → inprocProvider Class=command; the host builds its dynamic Kong
 // grammar + dispatches Invoke(OpRun)). The served schema carries no #*Input def — a command's
@@ -63,14 +63,14 @@ type provider struct{ pb.UnimplementedProviderServer }
 // is fork/exec → CliMain, never this gRPC path.)
 func (provider) Invoke(_ context.Context, req *pb.InvokeRequest) (*pb.InvokeReply, error) {
 	if req.GetOp() != sdk.OpRun {
-		return nil, fmt.Errorf("generate-packages: unsupported op %q (only %q)", req.GetOp(), sdk.OpRun)
+		return nil, fmt.Errorf("release-package: unsupported op %q (only %q)", req.GetOp(), sdk.OpRun)
 	}
 	var in struct {
 		Args []string `json:"args"`
 	}
 	if len(req.GetParamsJson()) > 0 {
 		if err := json.Unmarshal(req.GetParamsJson(), &in); err != nil {
-			return nil, fmt.Errorf("generate-packages: decode args: %w", err)
+			return nil, fmt.Errorf("release-package: decode args: %w", err)
 		}
 	}
 	if err := runFromArgs(in.Args); err != nil {

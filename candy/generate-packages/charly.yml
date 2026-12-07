@@ -21,11 +21,11 @@ generate-packages:
             source: github.com/opencharly/plugin-generate-packages/candy/generate-packages
         plan:
             - # ADE check: a deterministic build-context check that does NOT depend on the
-              # project context the `charly generate-packages` CLI needs. The full CLI
+              # project context the `charly release-package` CLI needs. The full CLI
               # end-to-end (`charly release-package …` → packages on disk) is exercised
               # by the Go e2e (TestGeneratePackagesE2E) + the live R10.
               check: the out-of-tree release-package command plugin ships a buildable Go module (go.mod + the provider main) the host can build + fork/exec; the full `charly release-package` end-to-end is exercised by the Go e2e + the live R10
-              id: generate-packages-module-present
+              id: release-package-module-present
               context:
                 - build
               command: "true"

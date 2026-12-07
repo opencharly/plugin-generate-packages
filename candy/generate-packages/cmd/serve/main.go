@@ -1,4 +1,4 @@
-// Command serve is the OUT-OF-PROCESS entrypoint for the generate-packages plugin:
+// Command serve is the OUT-OF-PROCESS entrypoint for the release-package plugin:
 // dual-mode sdk.Main (serve OR CLI). charly fork/execs this binary in CLI mode for
 // command dispatch (→ CliMain); the serve half exists only for the dual-mode
 // signature. The SAME provider compiles INTO charly in-process (charly imports the
