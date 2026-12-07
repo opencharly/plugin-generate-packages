@@ -1,7 +1,7 @@
 // Package generatepackages is the importable form of the charly COMMAND-class plugin
-// contributing `charly generate-packages`, usable in BOTH placements (F8): COMPILED
+// contributing `charly release-package`, usable in BOTH placements (F8): COMPILED
 // INTO charly in-process (charly imports this package + registers NewProvider()/
-// NewMeta() via plugins_generated.go; `charly generate-packages <args>` dispatches
+// NewMeta() via plugins_generated.go; `charly release-package <args>` dispatches
 // IN-PROC via Invoke(OpRun) — dispatchInProcCommand) OR served OUT-OF-PROCESS (the
 // cmd/serve shim; charly fork/execs the binary in CLI mode → CliMain). Both placements
 // run the SAME effect (build the requested native packages via sdk/packagekit), so the
@@ -32,8 +32,8 @@ var schemaFS embed.FS
 // NewProvider returns the command provider for in-proc registration (compiled-in) or out-of-proc serving.
 func NewProvider() pb.ProviderServer { return &provider{} }
 
-// NewMeta advertises command:generate-packages via sdk.NewMeta → BuildCapabilities, together
-// with the plugin's OWN self-contained CUE schema (schema/generate-packages.cue) served over
+// NewMeta advertises command:release-package via sdk.NewMeta → BuildCapabilities, together
+// with the plugin's OWN self-contained CUE schema (schema/release-package.cue) served over
 // Describe — there is NO schema-less plugin — so the COMPILED-IN path registers it as a command
 // provider (buildUnitInProc → inprocProvider Class=command; the host builds its dynamic Kong
 // grammar + dispatches Invoke(OpRun)). The served schema carries no #*Input def — a command's
@@ -41,12 +41,12 @@ func NewProvider() pb.ProviderServer { return &provider{} }
 // InputDef.
 func NewMeta() pb.PluginMetaServer {
 	return sdk.NewMeta(
-		[]sdk.ProvidedCapability{{Class: "command", Word: "generate-packages"}},
+		[]sdk.ProvidedCapability{{Class: "command", Word: "release-package"}},
 		schemaFS)
 }
 
 // CliMain is the OUT-OF-PROCESS CLI-mode entry (charly fork/execs the binary with the
-// pass-through tokens after `charly generate-packages`). It runs the SAME effect as the
+// pass-through tokens after `charly release-package`). It runs the SAME effect as the
 // in-proc Invoke(OpRun) path.
 func CliMain(args []string) int {
 	if err := runFromArgs(args); err != nil {
@@ -63,14 +63,14 @@ type provider struct{ pb.UnimplementedProviderServer }
 // is fork/exec → CliMain, never this gRPC path.)
 func (provider) Invoke(_ context.Context, req *pb.InvokeRequest) (*pb.InvokeReply, error) {
 	if req.GetOp() != sdk.OpRun {
-		return nil, fmt.Errorf("generate-packages: unsupported op %q (only %q)", req.GetOp(), sdk.OpRun)
+		return nil, fmt.Errorf("release-package: unsupported op %q (only %q)", req.GetOp(), sdk.OpRun)
 	}
 	var in struct {
 		Args []string `json:"args"`
 	}
 	if len(req.GetParamsJson()) > 0 {
 		if err := json.Unmarshal(req.GetParamsJson(), &in); err != nil {
-			return nil, fmt.Errorf("generate-packages: decode args: %w", err)
+			return nil, fmt.Errorf("release-package: decode args: %w", err)
 		}
 	}
 	if err := runFromArgs(in.Args); err != nil {

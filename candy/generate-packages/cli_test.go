@@ -11,7 +11,7 @@ import (
 // defaults the optional flags.
 func TestCliGrammar_Parse(t *testing.T) {
 	var c cli
-	k, err := kong.New(&c, kong.Name("generate-packages"))
+	k, err := kong.New(&c, kong.Name("release-package"))
 	if err != nil {
 		t.Fatalf("kong.New: %v", err)
 	}
@@ -60,7 +60,7 @@ func TestCliGrammar_Parse(t *testing.T) {
 // TestCliGrammar_Required asserts a missing required flag is a parse error.
 func TestCliGrammar_Required(t *testing.T) {
 	var c cli
-	k, err := kong.New(&c, kong.Name("generate-packages"))
+	k, err := kong.New(&c, kong.Name("release-package"))
 	if err != nil {
 		t.Fatalf("kong.New: %v", err)
 	}

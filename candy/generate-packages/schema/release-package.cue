@@ -8,14 +8,14 @@
 //  2. DOCUMENT — `charly docs generate` renders this plugin's page from its
 //     providers + this schema + the candy `description:`.
 //
-// command:generate-packages's authored input is its pass-through CLI grammar (the
+// command:release-package's authored input is its pass-through CLI grammar (the
 // `--candy` + build flags), the `{args: [...]}` envelope the host dispatches to
 // Invoke(OpRun) — not a structured plugin_input — so this schema DOCUMENTS the
 // command contract (no #*Input def). SELF-CONTAINED: it references no base def, so
 // it compiles STANDALONE (the property that lets the SDK compile it serve-side).
-#GeneratePackagesPlugin: {
+#ReleasePackagePlugin: {
 	// The capability word the plugin serves.
-	command: "generate-packages"
+	command: "release-package"
 
 	// What the command does, in one line (the public-docs surface): build the
 	// requested native packages from a candy's `packaging:` section.

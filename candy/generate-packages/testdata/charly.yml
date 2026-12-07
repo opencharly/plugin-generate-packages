@@ -1,7 +1,7 @@
 fixture:
     candy:
         description: |-
-            Test fixture for the generate-packages plugin e2e — a minimal candy
+            Test fixture for the release-package plugin e2e — a minimal candy
             carrying a `packaging:` section (the single metadata source the plugin
             reads). The binary + plugins are fabricated in the test.
         packaging:
