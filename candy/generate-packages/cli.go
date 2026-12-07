@@ -41,10 +41,10 @@ func runFromArgs(args []string) error {
 		kong.Description("Build native packages (deb/rpm/archlinux/msix) via nFPM, driven by the packaging: section of a charly candy's charly.yml."),
 	)
 	if err != nil {
-		return fmt.Errorf("generate-packages: %w", err)
+		return fmt.Errorf("release-package: %w", err)
 	}
 	if _, err := k.Parse(args); err != nil {
-		return fmt.Errorf("generate-packages: %w", err)
+		return fmt.Errorf("release-package: %w", err)
 	}
 	return runGeneratePackages(&c)
 }
@@ -55,7 +55,7 @@ func runFromArgs(args []string) error {
 func runGeneratePackages(c *cli) error {
 	pkg, err := packagekit.LoadPackaging(c.Candy)
 	if err != nil {
-		return fmt.Errorf("generate-packages: load packaging: %w", err)
+		return fmt.Errorf("release-package: load packaging: %w", err)
 	}
 	opts := packagekit.BuildOptions{
 		Binary:     c.Binary,
@@ -73,7 +73,7 @@ func runGeneratePackages(c *cli) error {
 	}
 	written, err := packagekit.Build(pkg, opts)
 	if err != nil {
-		return fmt.Errorf("generate-packages: build: %w", err)
+		return fmt.Errorf("release-package: build: %w", err)
 	}
 	for _, p := range written {
 		fmt.Println(p)
