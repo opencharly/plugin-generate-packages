@@ -13,9 +13,9 @@
 #
 # Pure Go cross-compilation (CGO_ENABLED=0), so this runs on a stock
 # ubuntu-latest runner. The `.providers` manifest is COMMITTED (content:
-# `command:release-package`; TestCommittedProvidersManifestMatchesTheCandy fails
-# when it drifts from the candy declaration) — it is arch-independent, so one
-# file serves both arches.
+# `command:release-package`; TestCommittedProvidersManifestMatchesTheProvider fails
+# when it drifts from the capabilities the provider advertises) — it is
+# arch-independent, so one file serves both arches.
 name: release
 
 on:

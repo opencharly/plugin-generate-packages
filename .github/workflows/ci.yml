@@ -9,7 +9,7 @@
 # structure assertion the plan calls for — no separate package-build step needed.
 #
 # `-count=1` disables the test cache, which cannot see the repo-root
-# `generate-packages.providers` that TestCommittedProvidersManifestMatchesTheCandy
+# `generate-packages.providers` that TestCommittedProvidersManifestMatchesTheProvider
 # reads (a file outside the package directory is not part of the cache key), so a
 # manifest-only change would otherwise reuse a passing result.
 name: ci

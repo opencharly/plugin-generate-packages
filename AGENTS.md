@@ -19,8 +19,9 @@ Canonical files:
   plugin schema.
 - `candy/generate-packages/testdata/charly.yml` — the e2e packaging fixture.
 - `generate-packages.providers` — the committed providers manifest
-  (`command:release-package`); `TestCommittedProvidersManifestMatchesTheCandy`
-  fails when it drifts from the candy's `plugin.providers`.
+  (`command:release-package`); `TestCommittedProvidersManifestMatchesTheProvider`
+  fails when it drifts from the capabilities the provider advertises over
+  `Describe`.
 - `.github/workflows/ci.yml` — `go vet` + `go test ./...` on the plugin module.
 - `.github/workflows/release.yml` — prebuilt binary + providers-manifest release
   assets on a `v*` tag.
