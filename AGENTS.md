@@ -22,7 +22,8 @@ Canonical files:
   (`command:release-package`); `TestCommittedProvidersManifestMatchesTheProvider`
   fails when it drifts from the capabilities the provider advertises over
   `Describe`.
-- `.github/workflows/ci.yml` — `go vet` + `go test ./...` on the plugin module.
+- `.github/workflows/ci.yml` — `go vet` + `go test -count=1 ./...` on the plugin
+  module.
 - `.github/workflows/release.yml` — prebuilt binary + providers-manifest release
   assets on a `v*` tag.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
@@ -42,8 +43,9 @@ Canonical files:
 ## Build / validate / test
 
 - `go build ./...` in `candy/generate-packages/` — compile the plugin module.
-- `go test ./...` in `candy/generate-packages/` — the CLI parse tests + the e2e
-  (builds a real package per format + per variant).
+- `go test -count=1 ./...` in `candy/generate-packages/` — the CLI parse tests +
+  the e2e (builds a real package per format + per variant); `-count=1` keeps the
+  cache from hiding a manifest-only change.
 - `charly box validate` at the repo root — the structural check (the candy +
   `plugin:` block, CUE schema).
 - The merge gate is the **org-wide** `charly/pr-validator` (required check
