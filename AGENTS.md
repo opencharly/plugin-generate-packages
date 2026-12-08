@@ -1,7 +1,7 @@
 # AGENTS.md — plugin-generate-packages
 
-Standalone plugin repo owning the externalized `charly generate-packages` command
-(`command:generate-packages`). The plugin is a Go module at
+Standalone plugin repo owning the externalized `charly release-package` command
+(`command:release-package`). The plugin is a Go module at
 `candy/generate-packages/` (module path
 `github.com/opencharly/plugin-generate-packages/candy/generate-packages`); the
 root `charly.yml` declares `discover: candy` (non-recursive) so the repo is a
@@ -13,13 +13,14 @@ Canonical files:
   (`plugin:` block, `plan:` check).
 - `candy/generate-packages/plugin.go` — `NewProvider()` / `NewMeta()` /
   `CliMain` and the `Invoke(OpRun)` surface.
-- `candy/generate-packages/cli.go` — the `charly generate-packages` Kong grammar
+- `candy/generate-packages/cli.go` — the `charly release-package` Kong grammar
   + the shared effect (`runFromArgs` → `runGeneratePackages`).
-- `candy/generate-packages/schema/generate-packages.cue` — the self-contained
+- `candy/generate-packages/schema/release-package.cue` — the self-contained
   plugin schema.
 - `candy/generate-packages/testdata/charly.yml` — the e2e packaging fixture.
 - `generate-packages.providers` — the committed providers manifest
-  (`command:generate-packages`).
+  (`command:release-package`); `TestCommittedProvidersManifestMatchesTheCandy`
+  fails when it drifts from the candy's `plugin.providers`.
 - `.github/workflows/ci.yml` — `go vet` + `go test ./...` on the plugin module.
 - `.github/workflows/release.yml` — prebuilt binary + providers-manifest release
   assets on a `v*` tag.
@@ -28,7 +29,7 @@ Canonical files:
 
 ## Load these skills first (R0)
 
-- `/charly-internals:go` — the `charly generate-packages` packaging/release
+- `/charly-internals:go` — the `charly release-package` packaging/release
   command reference (the plugin's user-facing surface: the CLI flags + the
   `packaging:` section it reads). Load before changing the CLI grammar or the
   packaging output.
@@ -51,7 +52,7 @@ Canonical files:
 ## Modify this repo
 
 - Edit the `generate-packages:` candy entity, the Go source, and
-  `schema/generate-packages.cue` **together** — the schema is the served
+  `schema/release-package.cue` **together** — the schema is the served
   declaration surface.
 - The plugin is the command surface ONLY: nFPM/parsing/variant/optdepends
   functions belong in `sdk/packagekit`, not here. Keep one implementation (R3).
