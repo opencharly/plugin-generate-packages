@@ -1,6 +1,6 @@
 # plugin-generate-packages
 
-The `charly generate-packages` command plugin — the single packaging engine for
+The `charly release-package` command plugin — the single packaging engine for
 the nFPM formats deb, rpm, archlinux and msix, driven by the
 `packaging:` section of a charly candy's `charly.yml`.
 
@@ -14,17 +14,17 @@ grammar + provider wiring.
 
 | Capability | Surface |
 |---|---|
-| `command:generate-packages` | the `charly generate-packages` CLI — build native packages per `packaging:` variant/format |
+| `command:release-package` | the `charly release-package` CLI — build native packages per `packaging:` variant/format |
 
 ## How to use it
 
-`charly generate-packages` reads the `packaging:` section from a charly candy's
+`charly release-package` reads the `packaging:` section from a charly candy's
 `charly.yml` — the **single metadata source** — and builds native packages for
 the requested formats from that + the CLI flags. No deps table, no PKGBUILD /
 spec / debian-control, no other metadata resource.
 
 ```
-charly generate-packages \
+charly release-package \
   --candy ./candy/charly/charly.yml \
   --binary ./bin/charly \
   --plugins ./plugins \
@@ -104,9 +104,9 @@ fixture and asserts the packages land with the right structure.
 On a `v*` tag push, the release workflow publishes the prebuilt
 `generate-packages-linux-<arch>` binaries (amd64 + arm64, `CGO_ENABLED=0`) + the
 committed `generate-packages.providers` manifest (content:
-`command:generate-packages`) as release assets. The per-distro package repos
+`command:release-package`) as release assets. The per-distro package repos
 download the amd64 asset and drop it into `/usr/lib/charly/plugins/` so
-`charly generate-packages` resolves project-less via `discoverBakedPluginWords`.
+`charly release-package` resolves project-less via `discoverBakedPluginWords`.
 
 ## Consuming the Go module — the tag form is not the release tag
 
@@ -126,10 +126,10 @@ zeros (`0013` → `13`) because semver rejects a leading-zero numeric segment.
 ## Layout
 
 - `candy/generate-packages/` — the plugin module: `plugin.go` (provider + meta),
-  `cli.go` (the Kong grammar + effect), `schema/generate-packages.cue`,
+  `cli.go` (the Kong grammar + effect), `schema/release-package.cue`,
   `testdata/charly.yml`, `cmd/serve/main.go`.
 - `generate-packages.providers` — the committed providers manifest
-  (`command:generate-packages`).
+  (`command:release-package`).
 - `charly.yml` — the root project manifest (`discover: candy`).
 - `.github/workflows/ci.yml` / `release.yml` — the `go test` CI and the release
   asset publish.
@@ -137,7 +137,7 @@ zeros (`0013` → `13`) because semver rejects a leading-zero numeric segment.
 
 ## Related
 
-- Owning skill: `/charly-internals:go` — the `charly generate-packages`
+- Owning skill: `/charly-internals:go` — the `charly release-package`
   packaging/release command reference (the plugin's user-facing surface). This
   candy carries no `skill:` entity of its own; the command is documented by the
   existing `/charly-internals:go` page, so this is a record, not a gap.

@@ -1,9 +1,10 @@
-# Publish the prebuilt `generate-packages` plugin binary (amd64 + arm64) + its
-# `.providers` manifest as GitHub release assets on a v<CalVer> tag push.
+# Publish the prebuilt `release-package` command plugin binary (assets
+# `generate-packages-linux-<arch>`, amd64 + arm64) + its `.providers` manifest as
+# GitHub release assets on a v<CalVer> tag push.
 #
 # The per-distro package repos (opencharly/charly-{arch,fedora,ubuntu,debian})
 # download these assets and drop them into
-# /usr/lib/charly/plugins/ on the runner, so `charly generate-packages` resolves
+# /usr/lib/charly/plugins/ on the runner, so `charly release-package` resolves
 # project-less via discoverBakedPluginWords — no charly.yml, no Go toolchain, no
 # network fetch of plugin source, deterministic. The amd64 binary packages BOTH
 # arches (nFPM just copies the arch-specific binary+plugins into the package; the
@@ -12,8 +13,9 @@
 #
 # Pure Go cross-compilation (CGO_ENABLED=0), so this runs on a stock
 # ubuntu-latest runner. The `.providers` manifest is COMMITTED (content:
-# `command:generate-packages`) — it is arch-independent, so one file serves both
-# arches.
+# `command:release-package`; TestCommittedProvidersManifestMatchesTheProvider fails
+# when it drifts from the capabilities the provider advertises) — it is
+# arch-independent, so one file serves both arches.
 name: release
 
 on:
