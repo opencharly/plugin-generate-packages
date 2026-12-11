@@ -11,8 +11,8 @@
 # plugin's own arch is irrelevant), so the distro workflows only ever download
 # the amd64 asset.
 #
-# Pure Go cross-compilation (CGO_ENABLED=0), so this runs on a stock
-# ubuntu-latest runner. The `.providers` manifest is COMMITTED (content:
+# Pure Go cross-compilation (CGO_ENABLED=0), so this runs on the org fleet with a toolchain
+# the job sets up. The `.providers` manifest is COMMITTED (content:
 # `command:release-package`; TestCommittedProvidersManifestMatchesTheProvider fails
 # when it drifts from the capabilities the provider advertises) — it is
 # arch-independent, so one file serves both arches.
@@ -37,13 +37,15 @@ jobs:
     # so this write-credentialed release workflow can never publish assets built
     # from an arbitrary unmerged branch.
     if: github.event_name == 'push' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'opencharly-ubuntu' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: candy/generate-packages/go.mod
           cache-dependency-path: candy/generate-packages/go.sum
+          # The fleet runners keep their module cache.
+          cache: false
       - name: Build amd64
         run: |
           cd candy/generate-packages && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -buildvcs=false -trimpath -o ../../generate-packages-linux-amd64 ./cmd/serve

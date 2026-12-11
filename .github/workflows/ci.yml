@@ -1,6 +1,7 @@
 # CI for the release-package command plugin.
 #
-# `go test -count=1 ./...` runs the full plugin path (Kong parse → runGeneratePackages →
+# opencharly/.github's reusable `plugin-go.yml` (on the org fleet) runs gofmt, vet, build and
+# the tests, and the tests run the full plugin path (Kong parse → runGeneratePackages →
 # sdk/packagekit.Build) against the testdata fixture: it builds a real package per
 # requested format (deb/rpm/archlinux), asserts the archlinux .PKGINFO
 # carries the injected optdepends, and asserts the per-variant plugin sets are
@@ -8,10 +9,9 @@
 # charly-minimal with plugin-a only). The e2e IS the per-format package build +
 # structure assertion the plan calls for — no separate package-build step needed.
 #
-# `-count=1` disables the test cache, which cannot see the repo-root
-# `generate-packages.providers` that TestCommittedProvidersManifestMatchesTheProvider
-# reads (a file outside the package directory is not part of the cache key), so a
-# manifest-only change would otherwise reuse a passing result.
+# The shared gate runs the tests uncached: TestCommittedProvidersManifestMatchesTheProvider
+# reads the repo-root `generate-packages.providers`, which is not part of the package's cache
+# key.
 name: ci
 
 on:
@@ -21,16 +21,6 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: candy/generate-packages/go.mod
-          cache-dependency-path: candy/generate-packages/go.sum
-      - name: go vet
-        run: go vet ./...
-        working-directory: candy/generate-packages
-      - name: go test (e2e builds a package per format + per variant)
-        run: go test -count=1 ./...
-        working-directory: candy/generate-packages
+    uses: opencharly/.github/.github/workflows/plugin-go.yml@v2026.345.0543
+    with:
+      working-directory: candy/generate-packages
