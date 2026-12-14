@@ -18,7 +18,7 @@ generate-packages:
         plugin:
             providers:
                 - command:release-package
-            source: github.com/opencharly/plugin-generate-packages/candy/generate-packages
+            source: github.com/opencharly/plugin-generate-packages/candy/plugin-generate-packages
         plan:
             - # ADE check: a deterministic build-context check that does NOT depend on the
               # project context the `charly release-package` CLI needs. The full CLI

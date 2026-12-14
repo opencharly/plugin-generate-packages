@@ -91,7 +91,7 @@ packaging:
 ## Development
 
 ```bash
-cd candy/generate-packages
+cd candy/plugin-generate-packages
 go test ./...   # CLI parse tests + the e2e (builds a package per format + per variant)
 ```
 
@@ -114,7 +114,7 @@ The module lives in a repository **subdirectory**, so Go looks for a tag whose
 name is the module's subdirectory path followed by the version:
 
 ```
-candy/generate-packages/v0.<YYYYDDD>.<HHMM>
+candy/plugin-generate-packages/v0.<YYYYDDD>.<HHMM>
 ```
 
 A bare root tag `v<YYYY.DDD.HHMM>` is **not** consulted for a subdirectory module.
@@ -125,7 +125,7 @@ zeros (`0013` → `13`) because semver rejects a leading-zero numeric segment.
 
 ## Layout
 
-- `candy/generate-packages/` — the plugin module: `plugin.go` (provider + meta),
+- `candy/plugin-generate-packages/` — the plugin module: `plugin.go` (provider + meta),
   `cli.go` (the Kong grammar + effect), `schema/release-package.cue`,
   `testdata/charly.yml`, `cmd/serve/main.go`.
 - `generate-packages.providers` — the committed providers manifest

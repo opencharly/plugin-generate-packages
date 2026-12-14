@@ -1,13 +1,13 @@
-module github.com/opencharly/plugin-generate-packages/candy/generate-packages
+module github.com/opencharly/plugin-generate-packages/candy/plugin-generate-packages
 
-go 1.26.8
+go 1.27.5
 
 require (
 	cuelang.org/go v0.16.1
 	github.com/alecthomas/kong v1.15.0
 	github.com/klauspost/compress v1.20.0
-	github.com/opencharly/sdk v0.2026341.1655
-	github.com/opencharly/spec v0.2026341.918
+	github.com/opencharly/sdk v0.2026348.1209
+	github.com/opencharly/spec v0.2026348.1136
 )
 
 require (
