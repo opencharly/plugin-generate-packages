@@ -7,7 +7,7 @@
 package main
 
 import (
-	generatepackages "github.com/opencharly/plugin-generate-packages/candy/generate-packages"
+	generatepackages "github.com/opencharly/plugin-generate-packages/candy/plugin-generate-packages"
 	"github.com/opencharly/sdk"
 )
 

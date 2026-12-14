@@ -2,22 +2,22 @@
 
 Standalone plugin repo owning the externalized `charly release-package` command
 (`command:release-package`). The plugin is a Go module at
-`candy/generate-packages/` (module path
-`github.com/opencharly/plugin-generate-packages/candy/generate-packages`); the
+`candy/plugin-generate-packages/` (module path
+`github.com/opencharly/plugin-generate-packages/candy/plugin-generate-packages`); the
 root `charly.yml` declares `discover: candy` (non-recursive) so the repo is a
 project and its candy is scanned.
 
 Canonical files:
 
-- `candy/generate-packages/charly.yml` — the `generate-packages:` candy entity
+- `candy/plugin-generate-packages/charly.yml` — the `generate-packages:` candy entity
   (`plugin:` block, `plan:` check).
-- `candy/generate-packages/plugin.go` — `NewProvider()` / `NewMeta()` /
+- `candy/plugin-generate-packages/plugin.go` — `NewProvider()` / `NewMeta()` /
   `CliMain` and the `Invoke(OpRun)` surface.
-- `candy/generate-packages/cli.go` — the `charly release-package` Kong grammar
+- `candy/plugin-generate-packages/cli.go` — the `charly release-package` Kong grammar
   + the shared effect (`runFromArgs` → `runGeneratePackages`).
-- `candy/generate-packages/schema/release-package.cue` — the self-contained
+- `candy/plugin-generate-packages/schema/release-package.cue` — the self-contained
   plugin schema.
-- `candy/generate-packages/testdata/charly.yml` — the e2e packaging fixture.
+- `candy/plugin-generate-packages/testdata/charly.yml` — the e2e packaging fixture.
 - `generate-packages.providers` — the committed providers manifest
   (`command:release-package`); `TestCommittedProvidersManifestMatchesTheProvider`
   fails when it drifts from the capabilities the provider advertises over
@@ -40,8 +40,8 @@ Canonical files:
 
 ## Build / validate / test
 
-- `go build ./...` in `candy/generate-packages/` — compile the plugin module.
-- `go test -count=1 ./...` in `candy/generate-packages/` — the CLI parse tests +
+- `go build ./...` in `candy/plugin-generate-packages/` — compile the plugin module.
+- `go test -count=1 ./...` in `candy/plugin-generate-packages/` — the CLI parse tests +
   the e2e (builds a real package per format + per variant); `-count=1` keeps the
   cache from hiding a manifest-only change.
 - `charly box validate` at the repo root — the structural check (the candy +
@@ -58,7 +58,7 @@ Canonical files:
 - The plugin is the command surface ONLY: nFPM/parsing/variant/optdepends
   functions belong in `sdk/packagekit`, not here. Keep one implementation (R3).
 - The module lives in a subdirectory, so its Go module tag is
-  `candy/generate-packages/v0.<YYYYDDD>.<HHMM>` — NOT the root `v<YYYY.DDD.HHMM>`
+  `candy/plugin-generate-packages/v0.<YYYYDDD>.<HHMM>` — NOT the root `v<YYYY.DDD.HHMM>`
   release tag. Both are minted at merge.
 
 ## Landing
