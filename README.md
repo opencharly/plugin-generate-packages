@@ -131,8 +131,7 @@ zeros (`0013` → `13`) because semver rejects a leading-zero numeric segment.
 - `generate-packages.providers` — the committed providers manifest
   (`command:release-package`).
 - `charly.yml` — the root project manifest (`discover: candy`).
-- `.github/workflows/ci.yml` / `release.yml` — the `go test` CI and the release
-  asset publish.
+- `.github/workflows/release.yml` — the release asset publish.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## Related

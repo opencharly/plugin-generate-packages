@@ -22,8 +22,6 @@ Canonical files:
   (`command:release-package`); `TestCommittedProvidersManifestMatchesTheProvider`
   fails when it drifts from the capabilities the provider advertises over
   `Describe`.
-- `.github/workflows/ci.yml` — `go vet` + `go test -count=1 ./...` on the plugin
-  module.
 - `.github/workflows/release.yml` — prebuilt binary + providers-manifest release
   assets on a `v*` tag.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
