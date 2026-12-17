@@ -17,10 +17,10 @@ fixture:
             variant:
                 charly:
                     description: the default plugin set
-                    plugin: [plugin-a, plugin-b]
+                    plugin: [a, b]
                 minimal:
                     description: the minimal plugin set
-                    plugin: [plugin-a]
+                    plugin: [a]
             formats:
                 deb: {}
                 rpm: {}

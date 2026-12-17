@@ -149,7 +149,7 @@ func writeFakePlugins(t *testing.T, dir string) string {
 	// Each plugin's candy ships beside it, as a charly release ships it
 	// (opencharly/charly#1355). plugin-a declares a format-level package, which needs
 	// no --os; plugin-b declares none.
-	writeFakePluginCandy(t, plugins, "plugin-a", "        distro:\n            pac:\n                package: [gnupg]\n")
+	writeFakePluginCandy(t, plugins, "plugin-a", "        package: [gnupg]\n")
 	writeFakePluginCandy(t, plugins, "plugin-b", "")
 	return plugins
 }
@@ -254,7 +254,7 @@ func TestGeneratePackagesOSFlag(t *testing.T) {
 	dir := t.TempDir()
 	binary := writeFakeBinary(t, dir)
 	plugins := writeFakePlugins(t, dir)
-	writeFakePluginCandy(t, plugins, "plugin-a", "        distro:\n            arch:\n                package: [pinentry]\n")
+	writeFakePluginCandy(t, plugins, "plugin-a", "        os_override:\n            arch:\n                package: [pinentry]\n")
 	base := []string{
 		"--candy", "testdata/charly.yml",
 		"--binary", binary,

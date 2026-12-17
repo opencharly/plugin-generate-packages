@@ -1,7 +1,7 @@
 # AGENTS.md — plugin-generate-packages
 
 Standalone plugin repo owning the externalized `charly release-package` command
-(`command:release-package`). The plugin is a Go module at
+(`subcommand:release-package`). The plugin is a Go module at
 `candy/plugin-generate-packages/` (module path
 `github.com/opencharly/plugin-generate-packages/candy/plugin-generate-packages`); the
 root `charly.yml` declares `discover: candy` (non-recursive) so the repo is a
@@ -11,15 +11,15 @@ Canonical files:
 
 - `candy/plugin-generate-packages/charly.yml` — the `generate-packages:` candy entity
   (`plugin:` block, `plan:` check).
-- `candy/plugin-generate-packages/plugin.go` — `NewProvider()` / `NewMeta()` /
-  `CliMain` and the `Invoke(OpRun)` surface.
+- `candy/plugin-generate-packages/plugin.go` — `NewServer()` / `NewMeta()` /
+  `CLIMain` and the `run` row surface.
 - `candy/plugin-generate-packages/cli.go` — the `charly release-package` Kong grammar
   + the shared effect (`runFromArgs` → `runGeneratePackages`).
 - `candy/plugin-generate-packages/schema/release-package.cue` — the self-contained
   plugin schema.
 - `candy/plugin-generate-packages/testdata/charly.yml` — the e2e packaging fixture.
 - `generate-packages.providers` — the committed providers manifest
-  (`command:release-package`); `TestCommittedProvidersManifestMatchesTheProvider`
+  (`subcommand:release-package`); `TestCommittedProvidersManifestMatchesTheProvider`
   fails when it drifts from the capabilities the provider advertises over
   `Describe`.
 - `.github/workflows/release.yml` — prebuilt binary + providers-manifest release

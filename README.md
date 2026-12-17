@@ -14,7 +14,7 @@ grammar + provider wiring.
 
 | Capability | Surface |
 |---|---|
-| `command:release-package` | the `charly release-package` CLI — build native packages per `packaging:` variant/format |
+| `subcommand:release-package` | the `charly release-package` CLI — build native packages per `packaging:` variant/format |
 
 ## How to use it
 
@@ -104,7 +104,7 @@ fixture and asserts the packages land with the right structure.
 On a `v*` tag push, the release workflow publishes the prebuilt
 `generate-packages-linux-<arch>` binaries (amd64 + arm64, `CGO_ENABLED=0`) + the
 committed `generate-packages.providers` manifest (content:
-`command:release-package`) as release assets. The per-distro package repos
+`subcommand:release-package`) as release assets. The per-distro package repos
 download the amd64 asset and drop it into `/usr/lib/charly/plugins/` so
 `charly release-package` resolves project-less via `discoverBakedPluginWords`.
 
@@ -129,7 +129,7 @@ zeros (`0013` → `13`) because semver rejects a leading-zero numeric segment.
   `cli.go` (the Kong grammar + effect), `schema/release-package.cue`,
   `testdata/charly.yml`, `cmd/serve/main.go`.
 - `generate-packages.providers` — the committed providers manifest
-  (`command:release-package`).
+  (`subcommand:release-package`).
 - `charly.yml` — the root project manifest (`discover: candy`).
 - `.github/workflows/release.yml` — the release asset publish.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.

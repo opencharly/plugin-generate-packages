@@ -13,7 +13,7 @@
 #
 # Pure Go cross-compilation (CGO_ENABLED=0), so this runs on the org fleet with a toolchain
 # the job sets up. The `.providers` manifest is COMMITTED (content:
-# `command:release-package`; TestCommittedProvidersManifestMatchesTheProvider fails
+# `subcommand:release-package`; TestCommittedProvidersManifestMatchesTheProvider fails
 # when it drifts from the capabilities the provider advertises) — it is
 # arch-independent, so one file serves both arches.
 name: release

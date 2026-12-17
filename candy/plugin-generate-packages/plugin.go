@@ -1,14 +1,9 @@
-// Package generatepackages is the importable form of the charly COMMAND-class plugin
-// contributing `charly release-package`, usable in BOTH placements (F8): COMPILED
-// INTO charly in-process (charly imports this package + registers NewProvider()/
-// NewMeta() via plugins_generated.go; `charly release-package <args>` dispatches
-// IN-PROC via Invoke(OpRun) — dispatchInProcCommand) OR served OUT-OF-PROCESS (the
-// cmd/serve shim; charly fork/execs the binary in CLI mode → CliMain). Both placements
-// run the SAME effect (build the requested native packages via sdk/packagekit), so the
-// command behaves identically regardless of placement — the placement-invisible
-// command, the command-class analogue of candy/plugin-example-external. The dynamic
-// Kong grammar (pass-through Args) is built host-side (externalCommandHolder) for both
-// placements; only the dispatch transport differs.
+// Package generatepackages is the importable form of the charly plugin owning the
+// `charly release-package` command — the native-package surface (nFPM). It serves the
+// `subcommand:release-package` key's `run` row (the bidirectional terminal stream,
+// DESIGN §4.2) and answers `describe` with sdk.Meta, usable in BOTH placements:
+// COMPILED INTO charly in-process (the same server is registered via
+// plugins_generated.go) or served OUT-OF-PROCESS by cmd/serve through transport.Main.
 //
 // The plugin is the command surface ONLY: every nFPM/parsing/variant/optdepends
 // function lives in sdk/packagekit (shared with the sdk's localpkg replacement). The
@@ -17,9 +12,7 @@
 package generatepackages
 
 import (
-	"context"
 	"embed"
-	"encoding/json"
 	"fmt"
 
 	"github.com/opencharly/sdk"
@@ -29,52 +22,28 @@ import (
 //go:embed schema/*.cue
 var schemaFS embed.FS
 
-// NewProvider returns the command provider for in-proc registration (compiled-in) or out-of-proc serving.
-func NewProvider() pb.ProviderServer { return &provider{} }
-
-// NewMeta advertises command:release-package via sdk.NewMeta → BuildCapabilities, together
-// with the plugin's OWN self-contained CUE schema (schema/release-package.cue) served over
-// Describe — there is NO schema-less plugin — so the COMPILED-IN path registers it as a command
-// provider (buildUnitInProc → inprocProvider Class=command; the host builds its dynamic Kong
-// grammar + dispatches Invoke(OpRun)). The served schema carries no #*Input def — a command's
-// args are pass-through CLI tokens, not a structured plugin_input — so the capability has no
-// InputDef.
-func NewMeta() pb.PluginMetaServer {
+// NewMeta returns the shared describe half of this plugin's CharlyServer: its subcommand
+// capability (`subcommand:release-package`) and the plugin's CUE schema.
+func NewMeta() *sdk.Meta {
 	return sdk.NewMeta(
-		[]sdk.ProvidedCapability{{Class: "command", Word: "release-package"}},
+		[]sdk.ProvidedCapability{{Class: "subcommand", Word: "release-package"}},
 		schemaFS)
 }
 
-// CliMain is the OUT-OF-PROCESS CLI-mode entry (charly fork/execs the binary with the
-// pass-through tokens after `charly release-package`). It runs the SAME effect as the
-// in-proc Invoke(OpRun) path.
-func CliMain(args []string) int {
+// server serves the rows of the `subcommand` role this plugin provides: sdk.Meta answers
+// `describe`, and Run serves the `run` row.
+type server struct{ *sdk.Meta }
+
+// NewServer is the plugin's CharlyServer: the one constructor the per-plugin cmd/serve
+// passes to sdk.Main and a shared charly-lib registry names for this plugin.
+func NewServer() pb.CharlyServer { return server{NewMeta()} }
+
+// CLIMain is the command-mode entry point when the binary is executed directly (not in
+// go-plugin serve mode).
+func CLIMain(args []string) int {
 	if err := runFromArgs(args); err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
 	return 0
-}
-
-type provider struct{ pb.UnimplementedProviderServer }
-
-// Invoke handles OpRun for the COMPILED-IN (in-proc) dispatch: decode the pass-through
-// {args} and run the command effect in charly's own process. (Out-of-process dispatch
-// is fork/exec → CliMain, never this gRPC path.)
-func (provider) Invoke(_ context.Context, req *pb.InvokeRequest) (*pb.InvokeReply, error) {
-	if req.GetOp() != sdk.OpRun {
-		return nil, fmt.Errorf("release-package: unsupported op %q (only %q)", req.GetOp(), sdk.OpRun)
-	}
-	var in struct {
-		Args []string `json:"args"`
-	}
-	if len(req.GetParamsJson()) > 0 {
-		if err := json.Unmarshal(req.GetParamsJson(), &in); err != nil {
-			return nil, fmt.Errorf("release-package: decode args: %w", err)
-		}
-	}
-	if err := runFromArgs(in.Args); err != nil {
-		return nil, err
-	}
-	return &pb.InvokeReply{}, nil
 }

@@ -1,9 +1,7 @@
-// Command serve is the OUT-OF-PROCESS entrypoint for the release-package plugin:
-// dual-mode sdk.Main (serve OR CLI). charly fork/execs this binary in CLI mode for
-// command dispatch (→ CliMain); the serve half exists only for the dual-mode
-// signature. The SAME provider compiles INTO charly in-process (charly imports the
-// parent package + registers NewProvider()/NewMeta() via plugins_generated.go) —
-// placement-invisible (F8).
+// Command serve is the OUT-OF-PROCESS entrypoint for the release-package plugin: a
+// thin shim serving the importable CharlyServer over go-plugin gRPC (the SAME server
+// compiles INTO charly in-process via registerCompiledPlugin). In CLI mode CLIMain runs
+// the command.
 package main
 
 import (
@@ -12,5 +10,5 @@ import (
 )
 
 func main() {
-	sdk.Main(generatepackages.NewProvider(), generatepackages.NewMeta(), generatepackages.CliMain)
+	sdk.Main(generatepackages.NewServer(), generatepackages.CLIMain)
 }

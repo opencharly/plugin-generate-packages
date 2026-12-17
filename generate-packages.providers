@@ -1,1 +1,1 @@
-command:release-package
+subcommand:release-package
