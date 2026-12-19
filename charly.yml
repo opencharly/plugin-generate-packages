@@ -1,10 +1,10 @@
 generate-packages:
     description: |-
-        External charly plugin contributing the `release-package`
+        The charly plugin contributing the `release-package`
         command: build native packages (deb/rpm/archlinux/msix) via nFPM,
         driven by the `packaging:` section of a charly candy's charly.yml. The plugin
         is the command surface only — every nFPM/parsing/variant/optdepends function
-        lives in sdk/packagekit (shared with the sdk's localpkg replacement). On
+        lives in sdk/packagekit. On
         `charly release-package --candy … --binary … --plugins … --version … --arch …
         [--variant …] [--formats …] [--os …] --out …`, charly resolves this plugin's
         binary (host-built from source, or baked into a deployed image) and fork/execs it
@@ -12,7 +12,7 @@ generate-packages:
         section and, from the `--plugins` dir, each variant plugin's own candy
         (`<plugin>.candy.yml`, shipped by the charly release) — a package's Depends is the
         format's depends ∪ the OS packages those plugins declare (D-CANDY-6), resolved for
-        the `--os` family. No deps table, no PKGBUILD/spec/debian-control. A variant naming a plugin absent from the `--plugins`
+        the `--os` family. A variant naming a plugin absent from the `--plugins`
         dir fails loudly (a plugin is never dropped silently).
     module: github.com/opencharly/plugin-generate-packages
     provide:

@@ -30,9 +30,8 @@ Canonical files:
   command reference (the plugin's user-facing surface: the CLI flags + the
   `packaging:` section it reads). Load before changing the CLI grammar or the
   packaging output.
-- `/charly-internals:plugin` — the plugin authoring reference: the `plugin:`
-  block, the `command` provider class, the per-plugin CUE-schema contract,
-  placement. Load before touching the provider or schema.
+- `/charly-internals:plugin` — the plugin authoring reference: the plugin
+  candy (`module:`, `provide:`), the method-table server, the per-plugin CUE-schema contract. Load before touching the provider or schema.
 - `/charly-internals:git-workflow` — before any git/PR action.
 
 ## Build / validate / test

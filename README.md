@@ -25,7 +25,7 @@ spec / debian-control, no other metadata resource.
 
 ```
 charly release-package \
-  --candy ./candy/charly/charly.yml \
+  --candy ./charly.yml \
   --binary ./bin/charly \
   --plugins ./plugins \
   --version 2026.225.1200 \
@@ -116,7 +116,6 @@ download the amd64 asset and drop it into `/usr/lib/charly/plugins/` so
   `testdata/charly.yml`, `cmd/serve/main.go`.
 - `generate-packages.providers` — the committed providers manifest
   (`subcommand:release-package`).
-- `charly.yml` — the root project manifest (`discover: candy`).
 - `.github/workflows/release.yml` — the release asset publish.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
