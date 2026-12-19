@@ -1,23 +1,20 @@
 # AGENTS.md — plugin-generate-packages
 
-Standalone plugin repo owning the externalized `charly release-package` command
-(`subcommand:release-package`). The plugin is a Go module at
-`candy/plugin-generate-packages/` (module path
-`github.com/opencharly/plugin-generate-packages/candy/plugin-generate-packages`); the
-root `charly.yml` declares `discover: candy` (non-recursive) so the repo is a
-project and its candy is scanned.
+Standalone plugin repo owning the `charly release-package` command
+(`subcommand:release-package`). The plugin is the Go module
+`github.com/opencharly/plugin-generate-packages` at the repository root, and the root
+`charly.yml` is its plugin candy: `module:`, `provide:` and the `step:` check (DESIGN §4.1).
 
 Canonical files:
 
-- `candy/plugin-generate-packages/charly.yml` — the `generate-packages:` candy entity
-  (`plugin:` block, `plan:` check).
-- `candy/plugin-generate-packages/plugin.go` — `NewServer()` / `NewMeta()` /
+- `charly.yml` — the `generate-packages:` plugin candy (`module:`, `provide:`, `step:`).
+- `plugin.go` — `NewServer()` / `NewMeta()` /
   `CLIMain` and the `run` row surface.
-- `candy/plugin-generate-packages/cli.go` — the `charly release-package` Kong grammar
+- `cli.go` — the `charly release-package` Kong grammar
   + the shared effect (`runFromArgs` → `runGeneratePackages`).
-- `candy/plugin-generate-packages/schema/release-package.cue` — the self-contained
+- `schema/release-package.cue` — the self-contained
   plugin schema.
-- `candy/plugin-generate-packages/testdata/charly.yml` — the e2e packaging fixture.
+- `testdata/charly.yml` — the e2e packaging fixture.
 - `generate-packages.providers` — the committed providers manifest
   (`subcommand:release-package`); `TestCommittedProvidersManifestMatchesTheProvider`
   fails when it drifts from the capabilities the provider advertises over
@@ -27,7 +24,7 @@ Canonical files:
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
 
-## Load these skills first (R0)
+## Load these skills first
 
 - `/charly-internals:go` — the `charly release-package` packaging/release
   command reference (the plugin's user-facing surface: the CLI flags + the
@@ -40,8 +37,8 @@ Canonical files:
 
 ## Build / validate / test
 
-- `go build ./...` in `candy/plugin-generate-packages/` — compile the plugin module.
-- `go test -count=1 ./...` in `candy/plugin-generate-packages/` — the CLI parse tests +
+- `go build ./...` at the repo root — compile the plugin module.
+- `go test -count=1 ./...` at the repo root — the CLI parse tests +
   the e2e (builds a real package per format + per variant); `-count=1` keeps the
   cache from hiding a manifest-only change.
 - `charly box validate` at the repo root — the structural check (the candy +
@@ -52,14 +49,11 @@ Canonical files:
 
 ## Modify this repo
 
-- Edit the `generate-packages:` candy entity, the Go source, and
+- Edit the `generate-packages:` plugin candy, the Go source, and
   `schema/release-package.cue` **together** — the schema is the served
   declaration surface.
 - The plugin is the command surface ONLY: nFPM/parsing/variant/optdepends
-  functions belong in `sdk/packagekit`, not here. Keep one implementation (R3).
-- The module lives in a subdirectory, so its Go module tag is
-  `candy/plugin-generate-packages/v0.<YYYYDDD>.<HHMM>` — NOT the root `v<YYYY.DDD.HHMM>`
-  release tag. Both are minted at merge.
+  functions belong in `sdk/packagekit`, not here. Keep one implementation.
 
 ## Landing
 

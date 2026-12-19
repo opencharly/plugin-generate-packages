@@ -35,7 +35,7 @@ charly release-package \
   --os ubuntu \
   --out dist/ \
   [--signing-key key.gpg]        # deb/rpm; passphrase via NFPM_PASSPHRASE
-  [--msix-pfx cert.pfx]          # msix (deferred); passphrase via NFPM_MSIX_PASSPHRASE
+  [--msix-pfx cert.pfx]          # msix; passphrase via NFPM_MSIX_PASSPHRASE
 ```
 
 - **`--candy` is the package metadata input**: the plugin reads the `packaging:`
@@ -91,7 +91,6 @@ packaging:
 ## Development
 
 ```bash
-cd candy/plugin-generate-packages
 go test ./...   # CLI parse tests + the e2e (builds a package per format + per variant)
 ```
 
@@ -108,24 +107,11 @@ committed `generate-packages.providers` manifest (content:
 download the amd64 asset and drop it into `/usr/lib/charly/plugins/` so
 `charly release-package` resolves project-less via `discoverBakedPluginWords`.
 
-## Consuming the Go module — the tag form is not the release tag
-
-The module lives in a repository **subdirectory**, so Go looks for a tag whose
-name is the module's subdirectory path followed by the version:
-
-```
-candy/plugin-generate-packages/v0.<YYYYDDD>.<HHMM>
-```
-
-A bare root tag `v<YYYY.DDD.HHMM>` is **not** consulted for a subdirectory module.
-Both tags are minted at merge on the same merged HEAD; only the root `v*` tag
-triggers the release workflow. The `v0.` major is required because a `major >= 2`
-version would force a `/vN` suffix on the module path, and `<HHMM>` strips leading
-zeros (`0013` → `13`) because semver rejects a leading-zero numeric segment.
-
 ## Layout
 
-- `candy/plugin-generate-packages/` — the plugin module: `plugin.go` (provider + meta),
+- `charly.yml` — the plugin candy at the repository root (DESIGN §4.1): `module:`, `provide:` and
+  the `step:` check.
+- `plugin.go` (server + meta), `runrow.go` (the `run` row),
   `cli.go` (the Kong grammar + effect), `schema/release-package.cue`,
   `testdata/charly.yml`, `cmd/serve/main.go`.
 - `generate-packages.providers` — the committed providers manifest
