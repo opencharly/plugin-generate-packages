@@ -14,7 +14,7 @@ grammar + provider wiring.
 
 | Capability | Surface |
 |---|---|
-| `command:release-package` | the `charly release-package` CLI — build native packages per `packaging:` variant/format |
+| `subcommand:release-package` | the `charly release-package` CLI — build native packages per `packaging:` variant/format |
 
 ## How to use it
 
@@ -25,7 +25,7 @@ spec / debian-control, no other metadata resource.
 
 ```
 charly release-package \
-  --candy ./candy/charly/charly.yml \
+  --candy ./charly.yml \
   --binary ./bin/charly \
   --plugins ./plugins \
   --version 2026.225.1200 \
@@ -35,9 +35,17 @@ charly release-package \
   --os ubuntu \
   --out dist/ \
   [--signing-key key.gpg]        # deb/rpm; passphrase via NFPM_PASSPHRASE
-  [--msix-pfx cert.pfx]          # msix (deferred); passphrase via NFPM_MSIX_PASSPHRASE
+  [--msix-pfx cert.pfx]          # msix; passphrase via NFPM_MSIX_PASSPHRASE
+  [--system-config charly-system.yml]  # installed at /etc/charly/charly.yml (deb, rpm, archlinux)
 ```
 
+- **`--system-config` takes the generated system configuration file**, which charly's release
+  step writes before the build from the compiled-in plugin set and the Box image tag. Its top-level
+  `plugin:` map names the plugins every project's registry holds (DESIGN D-PLUG-4 and D-PLUG-5). The
+  package installs the file verbatim at `/etc/charly/charly.yml` as a no-replace config file, so an
+  upgrade leaves an administrator's edits in place. deb, rpm and archlinux carry it; the flag has
+  no effect on an msix package, which has no `/etc`; a `release-package` run given no
+  `--system-config` ships no such file.
 - **`--candy` is the package metadata input**: the plugin reads the `packaging:`
   section from it and builds from that, the flags, and the variant plugins' own
   candies.
@@ -91,7 +99,6 @@ packaging:
 ## Development
 
 ```bash
-cd candy/plugin-generate-packages
 go test ./...   # CLI parse tests + the e2e (builds a package per format + per variant)
 ```
 
@@ -104,33 +111,19 @@ fixture and asserts the packages land with the right structure.
 On a `v*` tag push, the release workflow publishes the prebuilt
 `generate-packages-linux-<arch>` binaries (amd64 + arm64, `CGO_ENABLED=0`) + the
 committed `generate-packages.providers` manifest (content:
-`command:release-package`) as release assets. The per-distro package repos
+`subcommand:release-package`) as release assets. The per-distro package repos
 download the amd64 asset and drop it into `/usr/lib/charly/plugins/` so
 `charly release-package` resolves project-less via `discoverBakedPluginWords`.
 
-## Consuming the Go module — the tag form is not the release tag
-
-The module lives in a repository **subdirectory**, so Go looks for a tag whose
-name is the module's subdirectory path followed by the version:
-
-```
-candy/plugin-generate-packages/v0.<YYYYDDD>.<HHMM>
-```
-
-A bare root tag `v<YYYY.DDD.HHMM>` is **not** consulted for a subdirectory module.
-Both tags are minted at merge on the same merged HEAD; only the root `v*` tag
-triggers the release workflow. The `v0.` major is required because a `major >= 2`
-version would force a `/vN` suffix on the module path, and `<HHMM>` strips leading
-zeros (`0013` → `13`) because semver rejects a leading-zero numeric segment.
-
 ## Layout
 
-- `candy/plugin-generate-packages/` — the plugin module: `plugin.go` (provider + meta),
+- `charly.yml` — the plugin candy at the repository root (DESIGN §4.1): `module:`, `provide:` and
+  the `step:` check.
+- `plugin.go` (server + meta), `runrow.go` (the `run` row),
   `cli.go` (the Kong grammar + effect), `schema/release-package.cue`,
   `testdata/charly.yml`, `cmd/serve/main.go`.
 - `generate-packages.providers` — the committed providers manifest
-  (`command:release-package`).
-- `charly.yml` — the root project manifest (`discover: candy`).
+  (`subcommand:release-package`).
 - `.github/workflows/release.yml` — the release asset publish.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 

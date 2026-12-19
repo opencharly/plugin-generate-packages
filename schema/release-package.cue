@@ -8,9 +8,9 @@
 //  2. DOCUMENT — `charly docs generate` renders this plugin's page from its
 //     providers + this schema + the candy `description:`.
 //
-// command:release-package's authored input is its pass-through CLI grammar (the
-// `--candy` + build flags), the `{args: [...]}` envelope the host dispatches to
-// Invoke(OpRun) — not a structured plugin_input — so this schema DOCUMENTS the
+// subcommand:release-package's authored input is its pass-through CLI grammar (the
+// `--candy` + build flags), the `{args: [...]}` envelope the host dispatches on
+// the `run` row — not a structured plugin_input — so this schema DOCUMENTS the
 // command contract (no #*Input def). SELF-CONTAINED: it references no base def, so
 // it compiles STANDALONE (the property that lets the SDK compile it serve-side).
 #ReleasePackagePlugin: {

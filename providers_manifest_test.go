@@ -15,7 +15,7 @@ import (
 // capabilities the provider advertises over Describe. discoverBakedPluginWords registers words
 // from that manifest, so a stale line makes the host resolve a word the binary does not serve.
 func TestCommittedProvidersManifestMatchesTheProvider(t *testing.T) {
-	raw, err := os.ReadFile("../../generate-packages.providers")
+	raw, err := os.ReadFile("generate-packages.providers")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,18 +9,18 @@ import (
 )
 
 // TestNewMetaServesTheReleasePackageWord pins the command surface this cutover
-// exists to publish: the provider advertises `command:release-package`.
+// exists to publish: the provider advertises `subcommand:release-package`.
 func TestNewMetaServesTheReleasePackageWord(t *testing.T) {
 	caps, err := NewMeta().Describe(context.Background(), &pb.Empty{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range caps.GetProvided() {
-		if c.GetClass() == "command" && c.GetWord() == "release-package" {
+		if c.GetClass() == "subcommand" && c.GetWord() == "release-package" {
 			return
 		}
 	}
-	t.Fatalf("Describe does not advertise command:release-package: %v", caps.GetProvided())
+	t.Fatalf("Describe does not advertise subcommand:release-package: %v", caps.GetProvided())
 }
 
 // TestRunFromArgsUsesTheProductionName drives runFromArgs itself: its error carries the
