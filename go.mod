@@ -6,8 +6,8 @@ require (
 	cuelang.org/go v0.18.0
 	github.com/alecthomas/kong v1.17.0
 	github.com/klauspost/compress v1.20.0
-	github.com/opencharly/sdk v0.2026352.2236
-	github.com/opencharly/spec v0.2026352.2212
+	github.com/opencharly/sdk v0.2026353.2140
+	github.com/opencharly/spec v0.2026353.1535
 	google.golang.org/grpc v1.86.0
 )
 

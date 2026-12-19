@@ -36,8 +36,16 @@ charly release-package \
   --out dist/ \
   [--signing-key key.gpg]        # deb/rpm; passphrase via NFPM_PASSPHRASE
   [--msix-pfx cert.pfx]          # msix; passphrase via NFPM_MSIX_PASSPHRASE
+  [--system-config charly-system.yml]  # installed at /etc/charly/charly.yml (deb, rpm, archlinux)
 ```
 
+- **`--system-config` takes the generated system configuration file**, which charly's release
+  step writes before the build from the compiled-in plugin set and the Box image tag. Its top-level
+  `plugin:` map names the plugins every project's registry holds (DESIGN D-PLUG-4 and D-PLUG-5). The
+  package installs the file verbatim at `/etc/charly/charly.yml` as a no-replace config file, so an
+  upgrade leaves an administrator's edits in place. deb, rpm and archlinux carry it; the flag has
+  no effect on an msix package, which has no `/etc`; a `release-package` run given no
+  `--system-config` ships no such file.
 - **`--candy` is the package metadata input**: the plugin reads the `packaging:`
   section from it and builds from that, the flags, and the variant plugins' own
   candies.

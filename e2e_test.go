@@ -303,3 +303,68 @@ func TestGeneratePackagesRefusesRetiredFormats(t *testing.T) {
 		}
 	}
 }
+
+// readPkgFile returns the bytes of one entry of an archlinux package (tar.zst).
+func readPkgFile(t *testing.T, pkgPath, name string) string {
+	t.Helper()
+	f, err := os.Open(pkgPath)
+	if err != nil {
+		t.Fatalf("open %s: %v", pkgPath, err)
+	}
+	defer func() { _ = f.Close() }()
+	zr, err := zstd.NewReader(f)
+	if err != nil {
+		t.Fatalf("zstd reader: %v", err)
+	}
+	defer zr.Close()
+	tr := tar.NewReader(zr)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			t.Fatalf("%s carries no %s", pkgPath, name)
+		}
+		if err != nil {
+			t.Fatalf("tar next: %v", err)
+		}
+		if hdr.Name != name {
+			continue
+		}
+		var buf bytes.Buffer
+		if _, err := io.Copy(&buf, tr); err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		return buf.String()
+	}
+}
+
+// TestGeneratePackagesSystemConfigFlag: --system-config hands the generated system
+// configuration to the build, and the package installs those exact bytes at
+// /etc/charly/charly.yml (D-PLUG-5); a build handed none ships none.
+func TestGeneratePackagesSystemConfigFlag(t *testing.T) {
+	binary := writeFakeBinary(t, t.TempDir())
+	plugins := writeFakePlugins(t, t.TempDir())
+	cfg := filepath.Join(t.TempDir(), "charly-system.yml")
+	want := "plugin:\n    box: {repo: opencharly/plugin-box, release: v2026.353.0953}\n"
+	if err := os.WriteFile(cfg, []byte(want), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	build := func(extra ...string) string {
+		out := t.TempDir()
+		args := append([]string{
+			"--candy", "testdata/charly.yml", "--binary", binary, "--plugins", plugins,
+			"--version", "2026.326.1922", "--arch", "amd64", "--formats", "archlinux", "--out", out,
+		}, extra...)
+		if err := runFromArgs(args); err != nil {
+			t.Fatalf("runFromArgs %v: %v", extra, err)
+		}
+		return filepath.Join(out, "charly-2026.326.1922-1-x86_64.pkg.tar.zst")
+	}
+	with := build("--system-config", cfg)
+	if got := readPkgFile(t, with, "etc/charly/charly.yml"); got != want {
+		t.Errorf("the package carries %q at /etc/charly/charly.yml, want the handed bytes %q", got, want)
+	}
+	_, files, _ := readPkg(t, build())
+	if files["etc/charly/charly.yml"] {
+		t.Error("a build handed no system configuration still ships /etc/charly/charly.yml")
+	}
+}
