@@ -2,83 +2,70 @@ package generatepackages
 
 import (
 	"fmt"
-	"io"
-	"os"
+	"path/filepath"
 
 	"github.com/alecthomas/kong"
-	"github.com/opencharly/sdk/packagekit"
+
+	"github.com/opencharly/plugin-generate-packages/internal/packagekit"
+	"github.com/opencharly/sdk"
 )
 
-// stderr is a package var so tests can capture the CLI's error output.
-var stderr io.Writer = os.Stderr
-
-// cli is the Kong grammar for `charly release-package`. The command args are
-// pass-through CLI tokens (a command has no structured plugin_input), so the grammar
-// is built host-side (externalCommandHolder) for both placements and parsed here.
-type cli struct {
-	Candy        string   `name:"candy" help:"path to the charly candy's charly.yml (the packaging: section is the single metadata source)" required:""`
-	Binary       string   `name:"binary" help:"path to the charly binary to package" required:""`
-	Plugins      string   `name:"plugins" help:"path to the plugins dir to package (filtered to the variant's plugin list)" required:""`
-	Version      string   `name:"version" help:"the CalVer to stamp the packages with" required:""`
-	Release      string   `name:"release" help:"the package release (pkgrel) for a REPUBLISH of an already-shipped version; empty keeps the normal naming"`
-	Arch         string   `name:"arch" help:"GOARCH name (amd64/arm64)" required:""`
-	Variant      string   `name:"variant" help:"the variant name (default: the variant keyed by the packaging name)"`
-	OS           string   `name:"os" help:"the target OS family (e.g. ubuntu, debian, arch, fedora) the variant plugins' declared packages resolve for; empty = OS-agnostic declarations only (a plugin declaring OS-level packages then fails the build)"`
-	Formats      []string `name:"formats" help:"the nFPM formats to build (default: all registered formats)" sep:","`
-	Out          string   `name:"out" help:"the output dir" required:""`
-	SigningKey   string   `name:"signing-key" help:"deb/rpm GPG key file (passphrase via NFPM_PASSPHRASE)"`
-	MSIXPFX      string   `name:"msix-pfx" help:"msix PFX cert file (passphrase via NFPM_MSIX_PASSPHRASE)"`
-	MSIXLogo     string   `name:"msix-logo" help:"msix logo file (required by the msix packager)"`
-	SystemConfig string   `name:"system-config" help:"path to the generated system configuration (its top-level plugin: map) the package installs at /etc/charly/charly.yml; empty ships none"`
+// grammar is `charly release-package`.
+type grammar struct {
+	Candy        string   `name:"candy" help:"the charly.yml whose packaging: metadata describes the packages" required:""`
+	Binary       string   `name:"binary" help:"the charly binary to package" required:""`
+	Version      string   `name:"version" help:"the CalVer of the packages" required:""`
+	Release      string   `name:"release" help:"the package release, when a version that already shipped is published again"`
+	Arch         string   `name:"arch" help:"the architecture of the binary: amd64 or arm64" required:""`
+	Variant      string   `name:"variant" help:"the variant to build (default: the one keyed by the packaging name)"`
+	Formats      []string `name:"formats" help:"the formats to build (default: all)" sep:","`
+	Out          string   `name:"out" help:"the directory the packages are written to" required:""`
+	SigningKey   string   `name:"signing-key" help:"the GPG key file for deb and rpm (passphrase: NFPM_PASSPHRASE)"`
+	MSIXPFX      string   `name:"msix-pfx" help:"the PFX certificate file for msix (passphrase: NFPM_MSIX_PASSPHRASE)"`
+	MSIXLogo     string   `name:"msix-logo" help:"the logo file msix requires"`
+	SystemConfig string   `name:"system-config" help:"the system configuration the package installs at /etc/charly/charly.yml"`
 }
 
-// runFromArgs parses the pass-through args via Kong and runs the command effect. It is
-// the ONE effect shared by both placements (CliMain out-of-process, Invoke(OpRun)
-// in-proc).
-func runFromArgs(args []string) error {
-	var c cli
-	k, err := kong.New(&c,
-		kong.Name("release-package"),
-		kong.Description("Build native packages (deb/rpm/archlinux/msix) via nFPM, driven by the packaging: section of a charly candy's charly.yml."),
-	)
-	if err != nil {
-		return fmt.Errorf("release-package: %w", err)
-	}
-	if _, err := k.Parse(args); err != nil {
-		return fmt.Errorf("release-package: %w", err)
-	}
-	return runGeneratePackages(&c)
+// releasePackage parses the arguments of the call, builds the packages and prints the path of each.
+func releasePackage(c sdk.Command) error {
+	return sdk.RunInProcCLI(typed, &grammar{}, c.Args, kong.Bind(c), kong.Writers(c.Stdout, c.Stderr))
 }
 
-// runGeneratePackages is the command's effect: load the packaging section from the
-// charly.yml, build the requested formats for the (variant, arch), and print the
-// written package paths to stdout.
-func runGeneratePackages(c *cli) error {
-	pkg, err := packagekit.LoadPackaging(c.Candy)
-	if err != nil {
-		return fmt.Errorf("release-package: load packaging: %w", err)
+// Run builds the packages. A path the user typed is relative to where the command was typed (D-PROTO-16).
+func (g *grammar) Run(c sdk.Command) error {
+	at := func(path string) string {
+		if path == "" || filepath.IsAbs(path) {
+			return path
+		}
+		return filepath.Join(c.Directory, path)
 	}
-	opts := packagekit.BuildOptions{
-		Binary:       c.Binary,
-		PluginsDir:   c.Plugins,
-		Version:      c.Version,
-		Release:      c.Release,
-		Arch:         c.Arch,
-		Variant:      c.Variant,
-		OS:           c.OS,
-		Formats:      c.Formats,
-		Out:          c.Out,
-		SigningKey:   c.SigningKey,
-		MSIXPFX:      c.MSIXPFX,
-		MSIXLogo:     c.MSIXLogo,
-		SystemConfig: c.SystemConfig,
-	}
-	written, err := packagekit.Build(pkg, opts)
+	pkg, err := packagekit.LoadPackaging(at(g.Candy))
 	if err != nil {
-		return fmt.Errorf("release-package: build: %w", err)
+		return fmt.Errorf("%s: load packaging: %w", typed, err)
+	}
+	if err := pluginPackagesKnown(pkg, g.Variant); err != nil {
+		return fmt.Errorf("%s: %w", typed, err)
+	}
+	written, err := packagekit.Build(pkg, packagekit.BuildOptions{
+		Binary:       at(g.Binary),
+		Version:      g.Version,
+		Release:      g.Release,
+		Arch:         g.Arch,
+		Variant:      g.Variant,
+		Formats:      g.Formats,
+		Out:          at(g.Out),
+		SigningKey:   at(g.SigningKey),
+		MSIXPFX:      at(g.MSIXPFX),
+		MSIXLogo:     at(g.MSIXLogo),
+		SystemConfig: at(g.SystemConfig),
+	})
+	if err != nil {
+		return fmt.Errorf("%s: build: %w", typed, err)
 	}
 	for _, p := range written {
-		fmt.Println(p)
+		if _, err := fmt.Fprintln(c.Stdout, p); err != nil {
+			return err
+		}
 	}
 	return nil
 }

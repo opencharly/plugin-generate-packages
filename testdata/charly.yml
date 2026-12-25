@@ -17,10 +17,8 @@ fixture:
             variant:
                 charly:
                     description: the default plugin set
-                    plugin: [a, b]
                 minimal:
                     description: the minimal plugin set
-                    plugin: [a]
             formats:
                 deb: {}
                 rpm: {}

@@ -1,7 +1,4 @@
-// Command serve is the OUT-OF-PROCESS entrypoint for the release-package plugin: a
-// thin shim serving the importable CharlyServer over go-plugin gRPC (the SAME server
-// compiles INTO charly in-process via registerCompiledPlugin). In CLI mode CLIMain runs
-// the command.
+// Command serve runs the plugin as a process of its own, on the descriptors core hands it (D-PROTO-2).
 package main
 
 import (
@@ -9,6 +6,4 @@ import (
 	"github.com/opencharly/sdk"
 )
 
-func main() {
-	sdk.Main(generatepackages.NewServer(), generatepackages.CLIMain)
-}
+func main() { sdk.Main(generatepackages.NewServer(), generatepackages.CLIMain) }

@@ -1,49 +1,55 @@
-// Package generatepackages is the importable form of the charly plugin owning the
-// `charly release-package` command — the native-package surface (nFPM). It serves the
-// `subcommand:release-package` key's `run` row (the bidirectional terminal stream,
-// DESIGN §4.2) and answers `describe` with sdk.Meta, usable in BOTH placements:
-// COMPILED INTO charly in-process (the same server is registered via
-// plugins_generated.go) or served OUT-OF-PROCESS by cmd/serve through transport.Main.
+// Package generatepackages is the `charly release-package` command (D-PLUG-1): it builds charly's own
+// native packages from the `packaging:` metadata.
 //
-// The plugin is the command surface ONLY: every nFPM/parsing/variant/optdepends
-// function lives in sdk/packagekit (shared with the sdk's localpkg replacement). The
-// plugin reads the `packaging:` section from the charly.yml named by --candy and builds
-// the packages from that + the flags — no deps table, no other metadata resource.
+// One server serves it in both places a plugin runs: core calls NewServer in its own process for the
+// copy its binary carries, and cmd/serve starts the same server as a process of its own (D-CORE-4,
+// D-PROTO-3). So the command writes to its call and works in the directory the call names, never in the
+// process's own (D-PROTO-10, D-PROTO-16).
 package generatepackages
 
 import (
-	"embed"
+	"context"
 	"fmt"
+	"os"
 
 	"github.com/opencharly/sdk"
 	pb "github.com/opencharly/spec/proto"
+	"github.com/opencharly/spec/spec"
 )
 
-//go:embed schema/*.cue
-var schemaFS embed.FS
+// module is the Go module that serves the plugin.
+const module = "github.com/opencharly/plugin-generate-packages"
 
-// NewMeta returns the shared describe half of this plugin's CharlyServer: its subcommand
-// capability (`subcommand:release-package`) and the plugin's CUE schema.
+// word is the command the plugin serves, as its registry key has it, and typed is the command as a
+// person writes it (D-NAME-2).
+const (
+	word  = "release_package"
+	typed = "release-package"
+)
+
+// NewMeta is the plugin's `describe` answer: its module and the method of its one key (D-PROTO-5).
 func NewMeta() *sdk.Meta {
-	return sdk.NewMeta(
-		[]sdk.ProvidedCapability{{Class: "subcommand", Word: "release-package"}},
-		schemaFS)
+	d := spec.DescribeOutput{Module: module}
+	d.Method.Subcommand = map[string][]spec.Word{word: {"run"}}
+	return sdk.NewMeta(d)
 }
 
-// server serves the rows of the `subcommand` role this plugin provides: sdk.Meta answers
-// `describe`, and Run serves the `run` row.
+// server answers `describe` through sdk.Meta and `run` through sdk.ServeCommand. Every other method of
+// the table is refused.
 type server struct{ *sdk.Meta }
 
-// NewServer is the plugin's CharlyServer: the one constructor the per-plugin cmd/serve
-// passes to sdk.Main and a shared charly-lib registry names for this plugin.
+// NewServer is the plugin's method-table server.
 func NewServer() pb.CharlyServer { return server{NewMeta()} }
 
-// CLIMain is the command-mode entry point when the binary is executed directly (not in
-// go-plugin serve mode).
+// Run answers the `run` row.
+func (server) Run(stream pb.Charly_RunServer) error {
+	return sdk.ServeCommand(stream, word, func(_ context.Context, cmd sdk.Command) error {
+		return releasePackage(cmd)
+	})
+}
+
+// CLIMain refuses: charly runs the command, and tells it where it was typed.
 func CLIMain(args []string) int {
-	if err := runFromArgs(args); err != nil {
-		_, _ = fmt.Fprintln(stderr, err)
-		return 1
-	}
-	return 0
+	fmt.Fprintf(os.Stderr, "plugin-generate-packages: run it as `charly %s` (asked with %q)\n", typed, args)
+	return 2
 }
