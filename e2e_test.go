@@ -22,6 +22,7 @@ func run(t *testing.T, args []string) error {
 	if err != nil {
 		t.Fatal(err)
 	}
+	args = append([]string{"--maintainer", "The Hive <packages@example.org>", "--license-file", "LICENSE"}, args...)
 	return releasePackage(sdk.Command{Args: args, Directory: directory, Stdout: io.Discard, Stderr: io.Discard})
 }
 
@@ -312,9 +313,12 @@ func TestReleasePackageWorksWhereItWasTyped(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), fixture, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte(ownLicense(t)), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var stdout bytes.Buffer
 	err = releasePackage(sdk.Command{
-		Args:      []string{"--candy", "charly.yml", "--binary", "charly", "--version", "2026.225.1200", "--arch", "amd64", "--formats", "deb", "--out", "dist"},
+		Args:      []string{"--maintainer", "The Hive <packages@example.org>", "--license-file", "LICENSE", "--candy", "charly.yml", "--binary", "charly", "--version", "2026.225.1200", "--arch", "amd64", "--formats", "deb", "--out", "dist"},
 		Directory: dir, Stdout: &stdout, Stderr: io.Discard,
 	})
 	if err != nil {

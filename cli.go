@@ -3,6 +3,7 @@ package generatepackages
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/alecthomas/kong"
 
@@ -16,6 +17,9 @@ type grammar struct {
 	Binary       string   `name:"binary" help:"the charly binary to package" required:""`
 	Version      string   `name:"version" help:"the CalVer of the packages" required:""`
 	Release      string   `name:"release" help:"the package release, when a version that already shipped is published again"`
+	Maintainer   string   `name:"maintainer" help:"who publishes the packages: Name <address>" required:""`
+	Homepage     string   `name:"homepage" help:"the page of the packages"`
+	LicenseFile  string   `name:"license-file" help:"the text of the license the packages are published under" required:""`
 	Arch         string   `name:"arch" help:"the architecture of the binary: amd64 or arm64" required:""`
 	Variant      string   `name:"variant" help:"the variant to build (default: the one keyed by the packaging name)"`
 	Formats      []string `name:"formats" help:"the formats to build (default: all)" sep:","`
@@ -46,10 +50,20 @@ func (g *grammar) Run(c sdk.Command) error {
 	if err := pluginPackagesKnown(pkg, g.Variant); err != nil {
 		return fmt.Errorf("%s: %w", typed, err)
 	}
+	if strings.TrimSpace(g.Maintainer) == "" {
+		return fmt.Errorf("%s: --maintainer is empty: a package says who publishes it", typed)
+	}
+	license, err := packagekit.LicenseOf(at(g.LicenseFile))
+	if err != nil {
+		return fmt.Errorf("%s: %w", typed, err)
+	}
 	written, err := packagekit.Build(pkg, packagekit.BuildOptions{
 		Binary:       at(g.Binary),
 		Version:      g.Version,
 		Release:      g.Release,
+		Maintainer:   g.Maintainer,
+		Homepage:     g.Homepage,
+		License:      license,
 		Arch:         g.Arch,
 		Variant:      g.Variant,
 		Formats:      g.Formats,

@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/alecthomas/kong v1.17.0
+	github.com/google/licensecheck v0.3.1
 	github.com/goreleaser/nfpm/v2 v2.47.0
 	github.com/klauspost/compress v1.20.0
 	github.com/opencharly/sdk v0.2026359.906

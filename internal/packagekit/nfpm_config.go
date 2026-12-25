@@ -21,6 +21,9 @@ type BuildOptions struct {
 	Binary     string   // the charly binary to package
 	Package    []string // the OS packages of the plugins the variant names, in this format (D-CANDY-6)
 	Version    string   // the CalVer
+	Maintainer string   // who publishes the packages, as `Name <address>`
+	Homepage   string   // the page of the packages; "" names none
+	License    string   // the SPDX identifier of the license (LicenseOf)
 	Release    string   // the package release (pkgrel) for a REPUBLISH; "" keeps nFPM's own naming (no suffix for deb, -1 for rpm/archlinux)
 	Arch       string   // GOARCH name (amd64/arm64)
 	Variant    string   // the variant name ("" = the format's default)
@@ -126,9 +129,9 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 		VersionSchema: "none",
 		Release:       opts.Release,
 		Description:   pkg.Description,
-		Maintainer:    pkg.Maintainer,
-		Homepage:      pkg.Homepage,
-		License:       pkg.License,
+		Maintainer:    opts.Maintainer,
+		Homepage:      opts.Homepage,
+		License:       opts.License,
 		Section:       pkg.Section,
 		Priority:      pkg.Priority,
 	}
@@ -147,6 +150,7 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 		}
 	case "archlinux":
 		info.ArchLinux.Arch = arch
+		info.ArchLinux.Packager = opts.Maintainer // nFPM reads no Maintainer for Arch
 	case "msix":
 		info.MSIX.Arch = arch
 		info.MSIX.Publisher = f.Publisher
