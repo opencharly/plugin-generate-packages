@@ -1,17 +1,54 @@
 package packagekit
 
 import (
+	"archive/tar"
+	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/goreleaser/nfpm/v2"
+	"github.com/klauspost/compress/zstd"
 )
+
+// readPkgInfo returns the .PKGINFO of an Arch package.
+func readPkgInfo(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zstd.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	tr := tar.NewReader(zr)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hdr.Name == ".PKGINFO" {
+			data, err := io.ReadAll(tr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(data)
+		}
+	}
+	t.Fatal("no .PKGINFO found")
+	return ""
+}
 
 // TestBuild exercises the full nFPM build for every registered format from a
 // fixture packaging section + binary, and asserts the written
-// package structure (contents + deps + optdepends + variant plugin sets).
+// package structure (contents + deps + variant relationships).
 func TestBuild(t *testing.T) {
 	binary := fixtureBinary(t)
 	pkg := testPackaging()
@@ -36,7 +73,6 @@ func TestBuild(t *testing.T) {
 			t.Errorf("written package %s: %v", path, err)
 		}
 	}
-	// The archlinux package must carry the injected optdepends.
 	var archPkg string
 	for _, path := range written {
 		if strings.HasSuffix(path, ".pkg.tar.zst") {
@@ -47,9 +83,6 @@ func TestBuild(t *testing.T) {
 		t.Fatal("no archlinux package written")
 	}
 	got := readPkgInfo(t, archPkg)
-	if !strings.Contains(got, "optdepend = qemu-full: full-system VM support") {
-		t.Errorf("archlinux package missing injected optdepends:\n%s", got)
-	}
 	// The variant relationships, asserted at the ARTIFACT boundary: the written
 	// package's own .PKGINFO must refuse co-install with its siblings and must NOT
 	// declare a replace. A mutual replace makes a routine `pacman -Syu` unresolvable

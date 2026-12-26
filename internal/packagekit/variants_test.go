@@ -9,18 +9,12 @@ import (
 
 func testPackaging() *spec.Packaging {
 	return &spec.Packaging{
-		Name:       "charly",
-		Maintainer: "Test Maintainer <test@example.com>",
+		Name:   "charly",
+		Format: []string{"deb", "rpm", "pac"},
 		Variant: map[string]*spec.PackagingVariant{
 			"charly":  {Plugin: []string{"doctor", "clean"}},
 			"minimal": {Plugin: []string{"doctor"}},
 			"full":    {Plugin: []string{"doctor", "clean", "secrets"}},
-		},
-		Formats: map[string]*spec.PackagingFormat{
-			"deb":       {},
-			"archlinux": {OptDepends: map[string]string{"qemu-full": "full-system VM support"}},
-			"rpm":       {},
-			"msix":      {Publisher: "CN=OpenCharly"},
 		},
 	}
 }

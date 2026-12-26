@@ -7,20 +7,34 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/goreleaser/nfpm/v2"
 	_ "github.com/goreleaser/nfpm/v2/arch"
 	_ "github.com/goreleaser/nfpm/v2/deb"
 	_ "github.com/goreleaser/nfpm/v2/msix"
 	_ "github.com/goreleaser/nfpm/v2/rpm"
+	"github.com/opencharly/sdk/deploykit"
 	"github.com/opencharly/spec/spec"
 )
 
+// declaredFormats returns the nFPM formats the packaging node's `format` list
+// names, in nfpm.Enumerate order.
+func declaredFormats(pkg *spec.Packaging) []string {
+	var out []string
+	for _, f := range nfpm.Enumerate() {
+		if tag := deploykit.PackageFormatForNFPM(f); tag != "" && slices.Contains(pkg.Format, tag) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // Build builds the requested formats for one (variant, arch) and returns the
-// written package file paths. Formats defaults to all registered nFPM formats.
+// written package file paths. Formats defaults to those the packaging node declares.
 func Build(pkg *spec.Packaging, opts BuildOptions) ([]string, error) {
 	if len(opts.Formats) == 0 {
-		opts.Formats = nfpm.Enumerate()
+		opts.Formats = declaredFormats(pkg)
 	}
 	if err := os.MkdirAll(opts.Out, 0o755); err != nil {
 		return nil, fmt.Errorf("create out dir: %w", err)
@@ -64,12 +78,6 @@ func buildOne(pkg *spec.Packaging, format string, opts BuildOptions) (string, er
 	}
 	if err := f.Close(); err != nil {
 		return "", fmt.Errorf("close %s: %w", path, err)
-	}
-	// nFPM does not emit Arch optdepends; inject them into the .pkg.tar.zst.
-	if format == "archlinux" {
-		if err := InjectOptDepends(path, pkg.Formats[format].OptDepends); err != nil {
-			return "", err
-		}
 	}
 	return path, nil
 }

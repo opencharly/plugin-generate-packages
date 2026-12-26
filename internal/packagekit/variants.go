@@ -8,14 +8,16 @@ package packagekit
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
+	"github.com/opencharly/sdk/deploykit"
 	"github.com/opencharly/spec/spec"
 )
 
 // ResolveVariant returns the package name and the variant for a (format, variant)
 // pair. variant == "" selects the variant keyed by the packaging name. The format
-// must be one the section builds (a `formats` entry).
+// must be one the section builds (an entry of `format`).
 func ResolveVariant(pkg *spec.Packaging, format, variant string) (name string, v *spec.PackagingVariant, err error) {
 	if pkg == nil {
 		return "", nil, fmt.Errorf("no packaging section")
@@ -23,8 +25,8 @@ func ResolveVariant(pkg *spec.Packaging, format, variant string) (name string, v
 	if pkg.Name == "" {
 		return "", nil, fmt.Errorf("packaging.name is empty")
 	}
-	if pkg.Formats[format] == nil {
-		return "", nil, fmt.Errorf("packaging.formats has no %q entry", format)
+	if tag := deploykit.PackageFormatForNFPM(format); tag == "" || !slices.Contains(pkg.Format, tag) {
+		return "", nil, fmt.Errorf("packaging.format declares no package format for %q", format)
 	}
 	if variant == "" {
 		variant = pkg.Name

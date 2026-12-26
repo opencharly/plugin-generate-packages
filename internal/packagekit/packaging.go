@@ -15,8 +15,16 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// LoadPackaging reads the `packaging:` section from a charly.yml on disk.
-func LoadPackaging(path string) (*spec.Packaging, error) {
+// PackagingNode is the node that declares `packaging:`: its description
+// (D-CANDY-11: charly's own packaging is the node's `description` and its
+// `packaging`) and the packaging block.
+type PackagingNode struct {
+	Description string
+	Packaging   *spec.Packaging
+}
+
+// LoadPackaging reads the packaging node from a charly.yml on disk.
+func LoadPackaging(path string) (*PackagingNode, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
@@ -35,7 +43,7 @@ func LoadPackaging(path string) (*spec.Packaging, error) {
 // generate-packages` errored on every real candy. Walking the node lets a
 // top-level scalar be tolerated while the `candy:` map is decoded into the
 // CUE-generated spec.Packaging type.
-func ParsePackaging(data []byte) (*spec.Packaging, error) {
+func ParsePackaging(data []byte) (*PackagingNode, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("parse charly.yml: %w", err)
@@ -56,14 +64,15 @@ func ParsePackaging(data []byte) (*spec.Packaging, error) {
 		}
 		var body struct {
 			Candy struct {
-				Packaging *spec.Packaging `yaml:"packaging"`
+				Description string          `yaml:"description"`
+				Packaging   *spec.Packaging `yaml:"packaging"`
 			} `yaml:"candy"`
 		}
 		if err := val.Decode(&body); err != nil {
 			return nil, fmt.Errorf("parse charly.yml: %w", err)
 		}
 		if body.Candy.Packaging != nil {
-			return body.Candy.Packaging, nil
+			return &PackagingNode{Description: body.Candy.Description, Packaging: body.Candy.Packaging}, nil
 		}
 	}
 	return nil, fmt.Errorf("no packaging: section in charly.yml")

@@ -26,8 +26,8 @@ func run(t *testing.T, args []string) error {
 	return releasePackage(sdk.Command{Args: args, Directory: directory, Stdout: io.Discard, Stderr: io.Discard})
 }
 
-// TestGeneratePackagesE2E builds the packages of the fixture: one file per format, the Arch package with
-// the injected optdepends, and the binary as the only program in it.
+// TestGeneratePackagesE2E builds the packages of the fixture: one file per format, and the binary as
+// the only program in it.
 func TestGeneratePackagesE2E(t *testing.T) {
 	dir := t.TempDir()
 	binary := writeFakeBinary(t, dir)
@@ -51,10 +51,10 @@ func TestGeneratePackagesE2E(t *testing.T) {
 		}
 	}
 
-	// The archlinux .PKGINFO: name/version/arch + the injected optdepends.
+	// The archlinux .PKGINFO: name/version/arch and the depends.
 	pkginfo, files, links := readPkg(t, filepath.Join(out, "charly-2026.225.1200-1-x86_64.pkg.tar.zst"))
 	// depend: the format's own (core) depends ∪ the variant plugins' declared packages.
-	for _, want := range []string{"pkgname = charly", "pkgver = 2026.225.1200", "arch = x86_64", "optdepend = libvirt: for VM management", "depend = podman"} {
+	for _, want := range []string{"pkgname = charly", "pkgver = 2026.225.1200", "arch = x86_64", "depend = podman"} {
 		if !strings.Contains(pkginfo, want) {
 			t.Errorf(".PKGINFO missing %q:\n%s", want, pkginfo)
 		}

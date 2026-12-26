@@ -18,20 +18,21 @@ import (
 // BuildOptions is the input to a package build: the binary to package,
 // the version/arch/variant, the formats, and the signing keys.
 type BuildOptions struct {
-	Binary     string   // the charly binary to package
-	Package    []string // the OS packages of the plugins the variant names, in this format (D-CANDY-6)
-	Version    string   // the CalVer
-	Maintainer string   // who publishes the packages, as `Name <address>`
-	Homepage   string   // the page of the packages; "" names none
-	License    string   // the SPDX identifier of the license (LicenseOf)
-	Release    string   // the package release (pkgrel) for a REPUBLISH; "" keeps nFPM's own naming (no suffix for deb, -1 for rpm/archlinux)
-	Arch       string   // GOARCH name (amd64/arm64)
-	Variant    string   // the variant name ("" = the format's default)
-	Formats    []string // the nFPM formats to build
-	Out        string   // the output dir
-	SigningKey string   // deb/rpm GPG key file (passphrase via NFPM_PASSPHRASE)
-	MSIXPFX    string   // msix PFX cert file (passphrase via NFPM_MSIX_PASSPHRASE)
-	MSIXLogo   string   // msix logo file (required by the msix packager)
+	Binary      string   // the charly binary to package
+	Description string   // the packaging node's description (D-CANDY-11)
+	Package     []string // the OS packages of the plugins the variant names, in this format (D-CANDY-6)
+	Version     string   // the CalVer
+	Maintainer  string   // who publishes the packages, as `Name <address>`
+	Homepage    string   // the page of the packages; "" names none
+	License     string   // the SPDX identifier of the license (LicenseOf)
+	Release     string   // the package release (pkgrel) for a REPUBLISH; "" keeps nFPM's own naming (no suffix for deb, -1 for rpm/archlinux)
+	Arch        string   // GOARCH name (amd64/arm64)
+	Variant     string   // the variant name ("" = the format's default)
+	Formats     []string // the nFPM formats to build
+	Out         string   // the output dir
+	SigningKey  string   // deb/rpm GPG key file (passphrase via NFPM_PASSPHRASE)
+	MSIXPFX     string   // msix PFX cert file (passphrase via NFPM_MSIX_PASSPHRASE)
+	MSIXLogo    string   // msix logo file (required by the msix packager)
 	// SystemConfig is the generated system configuration the package installs at /etc/charly/charly.yml
 	// (D-PLUG-5): the top-level `plugin:` map of the plugins every project's registry holds. "" ships none;
 	// msix (Windows) has no /etc and ships none.
@@ -48,7 +49,6 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 	if err != nil {
 		return nil, func() {}, err
 	}
-	f := pkg.Formats[format] // present: ResolveVariant checked it
 	contents, err := buildContents(opts.Binary)
 	if err != nil {
 		return nil, func() {}, err
@@ -63,17 +63,6 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 	// Depends = what core itself needs in this package format (`depend`) ∪ the OS packages of
 	// the plugins the variant names (D-CANDY-6), never a transcribed list.
 	depends := unionNames(pkg.Depend[deploykit.PackageFormatForNFPM(format)], opts.Package)
-	// The systemd units + the system-wide config ship ONLY in the
-	// systemd-capable formats (deb/rpm/archlinux). msix (Windows) has no
-	// systemd — skipped.
-	if systemdFormats[format] {
-		extra, cleanup, err := systemdContents(pkg)
-		if err != nil {
-			return nil, func() {}, err
-		}
-		release = cleanup
-		contents = append(contents, extra...)
-	}
 	arch := ArchMap(format, opts.Arch)
 
 	// The variant family (`charly`, `charly-full`, `charly-minimal`, …) is a set of
@@ -114,12 +103,10 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 
 	info = &nfpm.Info{
 		Overridables: nfpm.Overridables{
-			Depends:    depends,
-			Recommends: f.Recommends,
-			Suggests:   f.Suggests,
-			Provides:   []string{pkg.Name},
-			Conflicts:  conflicts,
-			Contents:   contents,
+			Depends:   depends,
+			Provides:  []string{pkg.Name},
+			Conflicts: conflicts,
+			Contents:  contents,
 		},
 		Name:    name,
 		Arch:    arch,
@@ -128,12 +115,10 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 		// the leading zeros a CalVer's time of day carries.
 		VersionSchema: "none",
 		Release:       opts.Release,
-		Description:   pkg.Description,
+		Description:   opts.Description,
 		Maintainer:    opts.Maintainer,
 		Homepage:      opts.Homepage,
 		License:       opts.License,
-		Section:       pkg.Section,
-		Priority:      pkg.Priority,
 	}
 
 	// Per-format arch + signing.
@@ -153,7 +138,6 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 		info.ArchLinux.Packager = opts.Maintainer // nFPM reads no Maintainer for Arch
 	case "msix":
 		info.MSIX.Arch = arch
-		info.MSIX.Publisher = f.Publisher
 		info.MSIX.Properties.DisplayName = pkg.Name
 		info.MSIX.Properties.PublisherDisplayName = pkg.Name
 		info.MSIX.Properties.Logo = opts.MSIXLogo
@@ -162,7 +146,7 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 			Executable: "charly.exe",
 			VisualElements: nfpm.MSIXVisualElements{
 				DisplayName: pkg.Name,
-				Description: pkg.Description,
+				Description: opts.Description,
 			},
 		}}
 		if opts.MSIXPFX != "" {
@@ -173,17 +157,9 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 	return info, release, nil
 }
 
-// systemdFormats are the nFPM formats that ship the systemd units + the
-// system-wide config. msix has no systemd — excluded.
+// systemdFormats are the nFPM formats that ship the system-wide config at
+// /etc/charly/charly.yml. msix (Windows) has none — excluded.
 var systemdFormats = map[string]bool{"deb": true, "rpm": true, "archlinux": true}
-
-// systemdContents renders the packaging section's systemd units + preset files
-// into nfpm contents (nil when the packaging section declares none). The
-// system configuration the package installs at /etc/charly/charly.yml is a
-// separate input, BuildOptions.SystemConfig, shipped by systemConfigContent.
-func systemdContents(pkg *spec.Packaging) (files.Contents, func(), error) {
-	return systemdUnitContents(pkg)
-}
 
 // buildContents is the content every variant ships: the charly binary.
 func buildContents(binary string) (files.Contents, error) {

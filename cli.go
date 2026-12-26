@@ -43,10 +43,11 @@ func (g *grammar) Run(c sdk.Command) error {
 		}
 		return filepath.Join(c.Directory, path)
 	}
-	pkg, err := packagekit.LoadPackaging(at(g.Candy))
+	node, err := packagekit.LoadPackaging(at(g.Candy))
 	if err != nil {
 		return fmt.Errorf("%s: load packaging: %w", typed, err)
 	}
+	pkg := node.Packaging
 	if err := pluginPackagesKnown(pkg, g.Variant); err != nil {
 		return fmt.Errorf("%s: %w", typed, err)
 	}
@@ -59,6 +60,7 @@ func (g *grammar) Run(c sdk.Command) error {
 	}
 	written, err := packagekit.Build(pkg, packagekit.BuildOptions{
 		Binary:       at(g.Binary),
+		Description:  node.Description,
 		Version:      g.Version,
 		Release:      g.Release,
 		Maintainer:   g.Maintainer,

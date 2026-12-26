@@ -1,6 +1,7 @@
 package packagekit
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -8,61 +9,44 @@ import (
 const fixtureCharlyYAML = `charly:
     candy:
         version: 2026.225.1200
-        description: The full charly toolchain on a deployment.
+        description: The charly CLI and its native packages.
         packaging:
             name: charly
-            description: The charly CLI + toolchain
-            maintainer: OpenCharly <dev@opencharly.ai>
-            homepage: https://opencharly.ai
-            license: MIT
-            section: utils
-            priority: optional
+            format: [deb, rpm, pac]
             depend:
                 deb: [libc6]
                 pac: [glibc]
                 rpm: [glibc]
             variant:
                 charly:
-                    description: The default charly plugin set
-                    plugin: [plugin-secrets, plugin-udev, plugin-preempt, plugin-feature, plugin-vm, plugin-doctor, plugin-clean, plugin-settings, plugin-candy]
+                    plugin: [secret, udev, preempt]
                 minimal:
-                    description: A minimal charly plugin set
-                    plugin: [plugin-doctor, plugin-clean]
-            formats:
-                deb: {}
-                archlinux:
-                    optdepends:
-                        qemu-full: full-system VM support
-                        libvirt: libvirt VM support
-                rpm: {}
+                    plugin: [doctor, clean]
 `
 
 func TestParsePackaging(t *testing.T) {
-	pkg, err := ParsePackaging([]byte(fixtureCharlyYAML))
+	node, err := ParsePackaging([]byte(fixtureCharlyYAML))
 	if err != nil {
 		t.Fatalf("ParsePackaging: %v", err)
 	}
+	if node.Description != "The charly CLI and its native packages." {
+		t.Errorf("Description = %q, want the node's description", node.Description)
+	}
+	pkg := node.Packaging
 	if pkg.Name != "charly" {
 		t.Errorf("Name = %q, want charly", pkg.Name)
 	}
-	if pkg.Maintainer != "OpenCharly <dev@opencharly.ai>" {
-		t.Errorf("Maintainer = %q", pkg.Maintainer)
+	if want := []string{"deb", "rpm", "pac"}; !reflect.DeepEqual(pkg.Format, want) {
+		t.Errorf("Format = %v, want %v", pkg.Format, want)
 	}
 	if len(pkg.Variant) != 2 {
 		t.Errorf("Variant = %d entries, want 2", len(pkg.Variant))
 	}
-	if len(pkg.Variant["charly"].Plugin) != 9 {
-		t.Errorf("charly variant plugins = %d, want 9", len(pkg.Variant["charly"].Plugin))
+	if got := pkg.Variant["charly"].Plugin; !reflect.DeepEqual(got, []string{"secret", "udev", "preempt"}) {
+		t.Errorf("charly variant plugins = %v", got)
 	}
 	if got := pkg.Depend["pac"]; len(got) != 1 || got[0] != "glibc" {
 		t.Errorf("depend.pac = %v, want [glibc]", got)
-	}
-	arch := pkg.Formats["archlinux"]
-	if arch == nil {
-		t.Fatal("no archlinux format entry")
-	}
-	if arch.OptDepends["qemu-full"] != "full-system VM support" {
-		t.Errorf("archlinux optdepends qemu-full = %q", arch.OptDepends["qemu-full"])
 	}
 }
 
@@ -87,35 +71,30 @@ const fixtureRealCandyCharlyYAML = `version: 2026.261.1747
 charly:
     candy:
         version: 2026.243.0100
-        description: The full charly toolchain on a deployment.
+        description: The charly CLI and its native packages.
         packaging:
             name: charly
-            description: The charly CLI + toolchain
-            maintainer: OpenCharly <dev@opencharly.ai>
+            format: [deb, pac]
             variant:
                 charly:
-                    description: The default charly plugin set
-                    plugin: [plugin-secrets, plugin-udev]
+                    plugin: [secret]
                 minimal:
-                    description: A minimal charly plugin set
-                    plugin: [plugin-doctor]
+                    plugin: [doctor]
 `
 
 func TestParsePackaging_TopLevelScalarVersion(t *testing.T) {
-	pkg, err := ParsePackaging([]byte(fixtureRealCandyCharlyYAML))
+	node, err := ParsePackaging([]byte(fixtureRealCandyCharlyYAML))
 	if err != nil {
 		t.Fatalf("ParsePackaging with top-level version scalar: %v", err)
 	}
+	pkg := node.Packaging
 	if pkg.Name != "charly" {
 		t.Errorf("Name = %q, want charly", pkg.Name)
-	}
-	if pkg.Maintainer != "OpenCharly <dev@opencharly.ai>" {
-		t.Errorf("Maintainer = %q", pkg.Maintainer)
 	}
 	if len(pkg.Variant) != 2 {
 		t.Errorf("Variant = %d entries, want 2", len(pkg.Variant))
 	}
-	if len(pkg.Variant["charly"].Plugin) != 2 {
-		t.Errorf("charly variant plugins = %d, want 2", len(pkg.Variant["charly"].Plugin))
+	if len(pkg.Variant["charly"].Plugin) != 1 {
+		t.Errorf("charly variant plugins = %d, want 1", len(pkg.Variant["charly"].Plugin))
 	}
 }

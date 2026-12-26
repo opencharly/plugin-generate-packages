@@ -6,22 +6,11 @@ fixture:
             reads). The binary + plugins are fabricated in the test.
         packaging:
             name: charly
-            description: the charly CLI
-            maintainer: OpenCharly <maintainers@opencharly.ai>
-            homepage: https://opencharly.ai
-            license: MIT
+            format: [deb, rpm, pac]
             depend:
                 deb: [podman]
                 rpm: [podman]
                 pac: [podman]
             variant:
-                charly:
-                    description: the default plugin set
-                minimal:
-                    description: the minimal plugin set
-            formats:
-                deb: {}
-                rpm: {}
-                archlinux:
-                    optdepends:
-                        libvirt: for VM management
+                charly: {}
+                minimal: {}
