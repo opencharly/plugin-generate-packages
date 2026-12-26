@@ -27,9 +27,9 @@ charly release-package \
   --maintainer 'The Hive <packages@example.org>' \
   --license-file ./LICENSE \
   --arch amd64 \
-  --variant full \
-  --formats deb,rpm,archlinux \
   --out dist/ \
+  [--variant full]                   # default: the variant keyed by the packaging name
+  [--formats deb,rpm,archlinux]      # default: the node's format list
   [--release 2]                      # a NEW pkgrel for a republished version
   [--homepage https://example.org]
   [--signing-key key.gpg]            # deb/rpm; passphrase via NFPM_PASSPHRASE
