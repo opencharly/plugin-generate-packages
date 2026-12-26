@@ -15,12 +15,8 @@ Canonical files:
 - `schema/release-package.cue` — the self-contained
   plugin schema.
 - `testdata/charly.yml` — the e2e packaging fixture.
-- `generate-packages.providers` — the committed providers manifest
-  (`subcommand:release-package`); `TestCommittedProvidersManifestMatchesTheProvider`
-  fails when it drifts from the capabilities the provider advertises over
-  `Describe`.
-- `.github/workflows/release.yml` — prebuilt binary + providers-manifest release
-  assets on a `v*` tag.
+- `internal/packagekit/` — the packaging library: the `packaging` node, the variant and
+  format resolution, the nFPM configuration and build, the Arch architecture map.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
 
@@ -51,8 +47,8 @@ Canonical files:
 - Edit the `generate-packages:` plugin candy, the Go source, and
   `schema/release-package.cue` **together** — the schema is the served
   declaration surface.
-- The plugin is the command surface ONLY: nFPM/parsing/variant/optdepends
-  functions belong in `sdk/packagekit`, not here. Keep one implementation.
+- The packaging library lives here, in `internal/packagekit`: no other repository carries a
+  second copy. Keep one implementation.
 
 ## Landing
 
