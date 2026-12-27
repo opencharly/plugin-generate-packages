@@ -87,7 +87,7 @@ func TestBuild(t *testing.T) {
 	// package's own .PKGINFO must refuse co-install with its siblings and must NOT
 	// declare a replace. A mutual replace makes a routine `pacman -Syu` unresolvable
 	// for the installed member — pacman finds two sibling replacers and the
-	// transaction dies (opencharly/charly-arch#13):
+	// transaction dies:
 	//     error: unresolvable package conflicts detected
 	//     :: charly-full-<ver> and charly-minimal-<ver> are in conflict
 	if !strings.Contains(got, "provides = charly") {
@@ -182,10 +182,10 @@ func TestApplyPassphrases(t *testing.T) {
 	}
 }
 
-// TestBuildRefusesRetiredFormats — charly no longer builds Alpine (apk) or
-// OpenWrt (ipk) packages (opencharly/opencharly#1419): their nFPM packagers are
-// not registered, so a request for either fails loudly instead of writing a
-// package, and the default format set (every registered packager) excludes them.
+// TestBuildRefusesRetiredFormats — charly's packages are deb, rpm and pac;
+// Alpine (apk) and OpenWrt (ipk) have no registered nFPM packager, so a request
+// for either fails loudly instead of writing a package, and a node's `format`
+// list cannot name them.
 func TestBuildRefusesRetiredFormats(t *testing.T) {
 	binary := fixtureBinary(t)
 	for _, format := range []string{"apk", "ipk"} {
@@ -201,5 +201,18 @@ func TestBuildRefusesRetiredFormats(t *testing.T) {
 		if f == "apk" || f == "ipk" {
 			t.Errorf("nfpm.Enumerate() still registers %q", f)
 		}
+	}
+}
+
+// Build with no Formats builds the formats the packaging node's `format` list declares.
+func TestBuildUsesTheDeclaredFormats(t *testing.T) {
+	written, err := Build(testPackaging(), BuildOptions{
+		Binary: fixtureBinary(t), Version: "2026.225.1200", Arch: "amd64", Variant: "minimal", Out: t.TempDir(),
+	})
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if len(written) != 3 {
+		t.Fatalf("written = %d packages, want 3 (deb, rpm, archlinux from the node's format list)", len(written))
 	}
 }

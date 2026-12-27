@@ -50,7 +50,7 @@ func TestBuildInfo(t *testing.T) {
 		t.Errorf("binary destination = %q", info.Contents[0].Destination)
 	}
 
-	// archlinux: arch mapped + optdepends carried on the format (injected post-build).
+	// archlinux: the architecture is mapped to the Arch name.
 	info, release, err = BuildInfo(pkg, "archlinux", opts)
 	t.Cleanup(release)
 	if err != nil {
@@ -111,9 +111,9 @@ func TestBuildInfoVariantRelationships(t *testing.T) {
 	// otherwise `pacman -S charly-minimal` over `charly` aborts on the shared
 	// /usr/bin/charly (the defect this covers). It must NOT declare
 	// Replaces: the replacer of an INSTALLED member has to be unique, or a routine
-	// `pacman -Syu` finds two candidates and dies inside the transaction
-	// (opencharly/charly-arch#13), and a flavour is meant to keep its flavour
-	// across upgrades. The family is format-derived, so assert it directly.
+	// `pacman -Syu` finds two candidates and dies inside the transaction, and a
+	// flavour is meant to keep its flavour across upgrades. The family is
+	// format-derived, so assert it directly.
 	for _, format := range []string{"archlinux", "deb", "rpm"} {
 		family := pkg.PackageNames()
 		for _, variant := range VariantNames(pkg) {
@@ -188,7 +188,7 @@ func TestBuildInfoValidate(t *testing.T) {
 // A packaging fix to an already-published version is a NEW pkgrel, not a rewritten -1: the
 // artifact changed (corrected metadata) while the upstream version did not, and a client that
 // already holds -1 would never see a rewritten file under the same name. Empty means the first
-// build. (This is how opencharly/layer-charly#23's repaired packages get published.)
+// build.
 func TestBuildInfoAppliesThePackageRelease(t *testing.T) {
 	binary := fixtureBinary(t)
 	pkg := testPackaging()

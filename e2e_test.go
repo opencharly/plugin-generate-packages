@@ -87,15 +87,14 @@ func TestGeneratePackagesE2E(t *testing.T) {
 	}
 	// The variant family is mutually-exclusive over a shared file set: every
 	// variant ships /usr/bin/charly + the plugin paths, so the package declares the
-	// family relationship that stops a co-install (opencharly/sdk#348) —
+	// family relationship that stops a co-install —
 	// `provides` (so `Depends: charly` is satisfied by whichever member is installed)
 	// and `conflict` (so `pacman -S charly-minimal` over `charly` removes the seat
 	// rather than failing on shared files).
 	//
-	// It must NOT carry a mutual `replaces` (opencharly/sdk#397): a replacer of an
-	// INSTALLED member has to be unique, and three members that replace each other
-	// make a routine `pacman -Syu` unresolvable — measured live as
-	// "charly-full-…-1 and charly-minimal-…-1 are in conflict" (opencharly/layer-charly#23).
+	// It must NOT carry a mutual `replaces`: a replacer of an INSTALLED member has
+	// to be unique, and three members that replace each other make a routine
+	// `pacman -Syu` unresolvable ("charly-full-…-1 and charly-minimal-…-1 are in conflict").
 	for _, want := range []string{"provides = charly", "conflict = charly"} {
 		if !strings.Contains(minInfo, want) {
 			t.Errorf("minimal .PKGINFO missing family relationship %q:\n%s", want, minInfo)
@@ -170,9 +169,8 @@ func sortedKeys(m map[string]bool) []string {
 }
 
 // A republish of an already-shipped version is a new pkgrel, not a rewritten one: the CLI's
-// --release reaches nFPM end to end, and the file name carries it (opencharly/layer-charly#23 —
-// the charly packages at 2026.326.1922 must be republished with corrected metadata, and a client
-// holding -1 would never see a rewritten -1).
+// --release reaches nFPM end to end, and the file name carries it; a client holding -1 would
+// never see a rewritten -1.
 func TestGeneratePackagesReleaseFlag(t *testing.T) {
 	binary := writeFakeBinary(t, t.TempDir())
 	out := t.TempDir()
@@ -198,10 +196,10 @@ func TestGeneratePackagesReleaseFlag(t *testing.T) {
 	}
 }
 
-// TestGeneratePackagesRefusesRetiredFormats — charly publishes no Alpine or OpenWrt
-// package any more (opencharly/opencharly#1419): the command fails on --formats apk
-// and --formats ipk instead of writing a package. The fixture still DECLARES both
-// formats, so the refusal comes from the unregistered packagers, not a missing entry.
+// TestGeneratePackagesRefusesRetiredFormats — charly's packages are deb, rpm and pac:
+// the command fails on --formats apk and --formats ipk instead of writing a package.
+// The fixture DECLARES both formats, so the refusal comes from the unregistered
+// packagers, not a missing entry.
 func TestGeneratePackagesRefusesRetiredFormats(t *testing.T) {
 	dir := t.TempDir()
 	binary := writeFakeBinary(t, dir)
@@ -299,6 +297,15 @@ func TestReleasePackageRefusesAVariantWhosePackagesItCannotKnow(t *testing.T) {
 	}
 	if _, err := os.Stat(out); err == nil {
 		t.Error("the refused build wrote its output directory")
+	}
+}
+
+// An unknown variant fails naming it, rather than building nothing or the default.
+func TestReleasePackageRefusesAnUnknownVariant(t *testing.T) {
+	dir := t.TempDir()
+	err := run(t, []string{"--candy", "testdata/charly.yml", "--binary", writeFakeBinary(t, dir), "--version", "2026.225.1200", "--arch", "amd64", "--variant", "nope", "--out", filepath.Join(dir, "dist")})
+	if err == nil || !strings.Contains(err.Error(), "nope") {
+		t.Errorf("err = %v, want one naming the unknown variant", err)
 	}
 }
 

@@ -64,3 +64,12 @@ func TestVariantNames(t *testing.T) {
 		t.Errorf("VariantNames = %v, want %v", got, want)
 	}
 }
+
+func TestResolveVariantRefusesAnIncompletePackaging(t *testing.T) {
+	if _, _, err := ResolveVariant(nil, "deb", ""); err == nil {
+		t.Fatal("a nil packaging must be refused")
+	}
+	if _, _, err := ResolveVariant(&spec.Packaging{Format: []string{"deb"}}, "deb", ""); err == nil {
+		t.Fatal("a packaging without a name must be refused")
+	}
+}

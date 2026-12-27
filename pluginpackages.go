@@ -7,7 +7,7 @@ import (
 )
 
 // pluginPackagesKnown refuses a variant that names plugins. Their OS packages belong in the package
-// (D-CANDY-6), and core has no method that answers them (opencharly/opencharly#2507).
+// (D-CANDY-6), and no store row answers them yet.
 func pluginPackagesKnown(pkg *spec.Packaging, variant string) error {
 	if variant == "" {
 		variant = pkg.Name

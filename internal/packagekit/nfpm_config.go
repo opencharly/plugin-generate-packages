@@ -40,9 +40,8 @@ type BuildOptions struct {
 }
 
 // BuildInfo constructs the nfpm.Info for one (format, variant) from the packaging
-// section + the build options, and returns a release that removes the files it
-// staged for the package (the systemd units); the caller runs it once the package
-// is written.
+// node and the build options. Every file it names lives in the package's own
+// contents, so the returned release function does nothing; the caller defers it.
 func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfpm.Info, release func(), err error) {
 	release = func() {}
 	name, _, err := ResolveVariant(pkg, format, opts.Variant)
@@ -85,14 +84,12 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 	//     :: Replace charly with charly/charly-full? [Y/n]
 	//     :: Replace charly with charly/charly-minimal? [Y/n]
 	//     error: unresolvable package conflicts detected
-	//     :: charly-full-<ver> and charly-minimal-<ver> are in conflict
-	// measured when a consumer image installed `charly` and a later build step
-	// upgraded (opencharly/charly-arch#13). A SWAP stays supported and explicit: the
-	// Conflicts entry makes `pacman -S <other-variant>` prompt to remove the installed
-	// one, and remove-then-install works unconditionally. The consequence — a variant
-	// keeps its flavour across upgrades instead of being silently swapped for the
-	// default — is the point of a flavour: `charly-minimal` exists to ship fewer
-	// plugins, and an upgrade must not quietly undo that choice.
+	// A swap stays supported and explicit: the Conflicts entry makes
+	// `pacman -S <other-variant>` prompt to remove the installed one, and
+	// remove-then-install works unconditionally. A variant keeps its flavour
+	// across upgrades instead of being silently swapped for the default:
+	// `charly-minimal` exists to ship fewer plugins, and an upgrade must not
+	// quietly undo that choice.
 	// msix (Windows) has no package-relationship concept and ignores these.
 	var conflicts []string
 	for _, fam := range pkg.PackageNames() {
