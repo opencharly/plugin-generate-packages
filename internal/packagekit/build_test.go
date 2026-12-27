@@ -184,8 +184,8 @@ func TestApplyPassphrases(t *testing.T) {
 
 // TestBuildRefusesRetiredFormats — charly's packages are deb, rpm and pac;
 // Alpine (apk) and OpenWrt (ipk) have no registered nFPM packager, so a request
-// for either fails loudly instead of writing a package, and a node's `format`
-// list cannot name them.
+// for either fails loudly instead of writing a package, though a node's `format`
+// list may name them.
 func TestBuildRefusesRetiredFormats(t *testing.T) {
 	binary := fixtureBinary(t)
 	for _, format := range []string{"apk", "ipk"} {

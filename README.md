@@ -5,7 +5,7 @@ native packages for the package formats `deb`, `rpm` and `pac` (Arch Linux) from
 the `packaging` node of a charly.yml and the charly binary.
 
 The packaging library lives in this repository, in `internal/packagekit`; the
-plugin is its command surface (Kong grammar, the run row and the schema).
+plugin is its command surface: the argument definition in `schema/release-package.cue` and the run row.
 
 ## What it provides
 
@@ -29,7 +29,7 @@ charly release-package \
   --arch amd64 \
   --out dist/ \
   [--variant full]                   # default: the variant keyed by the packaging name
-  [--formats deb,rpm,archlinux]      # default: the node's format list
+  [--formats deb --formats rpm --formats archlinux]  # default: the node's format list
   [--release 2]                      # a NEW pkgrel for a republished version
   [--homepage https://example.org]
   [--signing-key key.gpg]            # deb/rpm; passphrase via NFPM_PASSPHRASE
@@ -93,7 +93,7 @@ packages of the `testdata/charly.yml` fixture, reading the Arch package back.
 
 - `charly.yml` — the plugin candy at the repository root (DESIGN §4.1): `module:`,
   `provide:` and the `step:` check.
-- `plugin.go` (server and meta), `cli.go` (the Kong grammar and the effect),
+- `plugin.go` (server and meta), `cli.go` (`releasePackage`, the effect),
   `pluginpackages.go`, `schema/release-package.cue`, `cmd/serve/main.go`.
 - `internal/packagekit/` — the packaging library.
 - `testdata/charly.yml` — the e2e fixture.

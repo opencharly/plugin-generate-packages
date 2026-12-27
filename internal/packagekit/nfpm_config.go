@@ -52,7 +52,7 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 	if err != nil {
 		return nil, func() {}, err
 	}
-	if opts.SystemConfig != "" && systemdFormats[format] {
+	if opts.SystemConfig != "" && configFormats[format] {
 		sys, err := systemConfigContent(opts.SystemConfig)
 		if err != nil {
 			return nil, func() {}, err
@@ -154,9 +154,9 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 	return info, release, nil
 }
 
-// systemdFormats are the nFPM formats that ship the system-wide config at
-// /etc/charly/charly.yml. msix (Windows) has none — excluded.
-var systemdFormats = map[string]bool{"deb": true, "rpm": true, "archlinux": true}
+// configFormats are the nFPM formats that ship the system-wide config at
+// /etc/charly/charly.yml. msix (Windows) has no /etc — excluded.
+var configFormats = map[string]bool{"deb": true, "rpm": true, "archlinux": true}
 
 // buildContents is the content every variant ships: the charly binary.
 func buildContents(binary string) (files.Contents, error) {

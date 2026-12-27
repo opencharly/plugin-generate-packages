@@ -7,11 +7,10 @@ Standalone plugin repo owning the `charly release-package` command
 
 Canonical files:
 
-- `charly.yml` — the `generate-packages:` plugin candy (`module:`, `provide:`, `step:`).
+- `charly.yml` — the `plugin-generate-packages:` plugin candy (`module:`, `provide:`, `step:`).
 - `plugin.go` — `NewServer()` / `NewMeta()` /
   `CLIMain` and the `run` row surface.
-- `cli.go` — the `charly release-package` Kong grammar
-  + the shared effect (`runFromArgs` → `runGeneratePackages`).
+- `cli.go` — `releasePackage`: it builds the packages of the call's argument definition and prints their paths.
 - `schema/release-package.cue` — the self-contained
   plugin schema.
 - `testdata/charly.yml` — the e2e packaging fixture.
@@ -24,10 +23,10 @@ Canonical files:
 
 - `/charly-internals:go` — the `charly release-package` packaging/release
   command reference (the plugin's user-facing surface: the CLI flags + the
-  `packaging:` section it reads). Load before changing the CLI grammar or the
+  `packaging:` section it reads). Load before changing the command's argument definition or the
   packaging output.
 - `/charly-internals:plugin` — the plugin authoring reference: the plugin
-  candy (`module:`, `provide:`), the method-table server, the per-plugin CUE-schema contract. Load before touching the provider or schema.
+  candy (`module:`, `provide:`), the method-table server, the per-plugin CUE-schema contract. Load before touching the server or the schema.
 - `/charly-internals:git-workflow` — before any git/PR action.
 
 ## Build / validate / test
@@ -37,14 +36,14 @@ Canonical files:
   the e2e (builds a real package per format + per variant); `-count=1` keeps the
   cache from hiding a manifest-only change.
 - `charly box validate` at the repo root — the structural check (the candy +
-  `plugin:` block, CUE schema).
+  `module:`, `provide:` and `step:`, CUE schema).
 - The merge gate is the **org-wide** `charly/pr-validator` (required check
   `validate / validate`, defined in `opencharly/.github`); this repo has **no**
   per-repo candy gate.
 
 ## Modify this repo
 
-- Edit the `generate-packages:` plugin candy, the Go source, and
+- Edit the `plugin-generate-packages:` plugin candy, the Go source, and
   `schema/release-package.cue` **together** — the schema is the served
   declaration surface.
 - The packaging library lives here, in `internal/packagekit`: no other repository carries a

@@ -1,13 +1,16 @@
 package generatepackages
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/opencharly/plugin-generate-packages/params"
 	"github.com/opencharly/sdk"
+	"github.com/opencharly/spec/spec"
 )
 
 // publish builds the fixture's package in the given formats and returns the directory it is in.
@@ -23,10 +26,12 @@ func publish(t *testing.T, formats, maintainer, license string) (string, error) 
 	}
 	writeFakeBinary(t, dir)
 	var out strings.Builder
-	return filepath.Join(dir, "dist"), releasePackage(sdk.Command{
-		Args: []string{"--maintainer", maintainer, "--homepage", "https://example.org/charly", "--license-file", "LICENSE",
-			"--candy", candy, "--binary", "charly", "--version", "2026.225.1200", "--arch", "amd64", "--formats", formats, "--out", "dist"},
+	return filepath.Join(dir, "dist"), releasePackage(context.Background(), sdk.Command{
 		Directory: dir, Stdout: &out, Stderr: &out,
+	}, params.ReleasePackageArgument{
+		Candy: spec.Text(candy), Binary: "charly", Version: "2026.225.1200", Arch: "amd64", Out: "dist",
+		Maintainer: spec.Text(maintainer), Homepage: "https://example.org/charly", License_file: "LICENSE",
+		Formats: []spec.Text{spec.Text(formats)},
 	})
 }
 

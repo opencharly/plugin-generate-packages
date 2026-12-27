@@ -3,6 +3,7 @@ package generatepackages
 import (
 	"archive/tar"
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,18 +13,69 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
+	"github.com/opencharly/plugin-generate-packages/params"
 	"github.com/opencharly/sdk"
+	"github.com/opencharly/spec/spec"
 )
 
 // run is one call of the command, typed in this directory.
-func run(t *testing.T, args []string) error {
+func run(t *testing.T, flags []string) error {
 	t.Helper()
 	directory, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
 	}
-	args = append([]string{"--maintainer", "The Hive <packages@example.org>", "--license-file", "LICENSE"}, args...)
-	return releasePackage(sdk.Command{Args: args, Directory: directory, Stdout: io.Discard, Stderr: io.Discard})
+	a := argsOf(t, append([]string{"--maintainer", "The Hive <packages@example.org>", "--license-file", "LICENSE"}, flags...))
+	return releasePackage(context.Background(), sdk.Command{Directory: directory, Stdout: io.Discard, Stderr: io.Discard}, a)
+}
+
+// argsOf reads a call written as flags into the argument definition's type.
+func argsOf(t *testing.T, flags []string) params.ReleasePackageArgument {
+	t.Helper()
+	var a params.ReleasePackageArgument
+	for i := 0; i < len(flags); i += 2 {
+		if i+1 >= len(flags) || !strings.HasPrefix(flags[i], "--") {
+			t.Fatalf("flags %v: want --name value pairs", flags)
+		}
+		value := flags[i+1]
+		switch flags[i] {
+		case "--candy":
+			a.Candy = spec.Text(value)
+		case "--binary":
+			a.Binary = spec.Text(value)
+		case "--version":
+			a.Version = spec.Text(value)
+		case "--release":
+			a.Release = spec.Text(value)
+		case "--maintainer":
+			a.Maintainer = spec.Text(value)
+		case "--homepage":
+			a.Homepage = spec.Text(value)
+		case "--license-file":
+			a.License_file = spec.Text(value)
+		case "--arch":
+			a.Arch = spec.Text(value)
+		case "--variant":
+			a.Variant = spec.Text(value)
+		case "--formats":
+			for _, f := range strings.Split(value, ",") {
+				a.Formats = append(a.Formats, spec.Text(f))
+			}
+		case "--out":
+			a.Out = spec.Text(value)
+		case "--signing-key":
+			a.Signing_key = spec.Text(value)
+		case "--msix-pfx":
+			a.Msix_pfx = spec.Text(value)
+		case "--msix-logo":
+			a.Msix_logo = spec.Text(value)
+		case "--system-config":
+			a.System_config = spec.Text(value)
+		default:
+			t.Fatalf("unknown flag %s", flags[i])
+		}
+	}
+	return a
 }
 
 // TestGeneratePackagesE2E builds the packages of the fixture: one file per format, and the binary as
@@ -43,7 +95,7 @@ func TestGeneratePackagesE2E(t *testing.T) {
 		"--out", out,
 	}
 	if err := run(t, args); err != nil {
-		t.Fatalf("runFromArgs (default variant): %v", err)
+		t.Fatalf("releasePackage (default variant): %v", err)
 	}
 	for _, f := range []string{"charly_2026.225.1200_amd64.deb", "charly-2026.225.1200-1.x86_64.rpm", "charly-2026.225.1200-1-x86_64.pkg.tar.zst"} {
 		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
@@ -75,7 +127,7 @@ func TestGeneratePackagesE2E(t *testing.T) {
 		"--out", minOut,
 	}
 	if err := run(t, args); err != nil {
-		t.Fatalf("runFromArgs (minimal variant): %v", err)
+		t.Fatalf("releasePackage (minimal variant): %v", err)
 	}
 	minPkg := filepath.Join(minOut, "charly-minimal-2026.225.1200-1-x86_64.pkg.tar.zst")
 	if _, err := os.Stat(minPkg); err != nil {
@@ -86,7 +138,7 @@ func TestGeneratePackagesE2E(t *testing.T) {
 		t.Errorf("minimal .PKGINFO pkgname not charly-minimal:\n%s", minInfo)
 	}
 	// The variant family is mutually-exclusive over a shared file set: every
-	// variant ships /usr/bin/charly + the plugin paths, so the package declares the
+	// variant ships /usr/bin/charly, the binary alone, so the package declares the
 	// family relationship that stops a co-install —
 	// `provides` (so `Depends: charly` is satisfied by whichever member is installed)
 	// and `conflict` (so `pacman -S charly-minimal` over `charly` removes the seat
@@ -101,7 +153,7 @@ func TestGeneratePackagesE2E(t *testing.T) {
 		}
 	}
 	if strings.Contains(minInfo, "replaces = ") {
-		t.Errorf("minimal .PKGINFO declares a `replaces`: a mutual replace makes `pacman -Syu` unresolvable (sdk#397)\n%s", minInfo)
+		t.Errorf("minimal .PKGINFO declares a `replaces`: a mutual replace makes `pacman -Syu` unresolvable\n%s", minInfo)
 	}
 }
 
@@ -184,7 +236,7 @@ func TestGeneratePackagesReleaseFlag(t *testing.T) {
 		"--out", out,
 	}
 	if err := run(t, args); err != nil {
-		t.Fatalf("runFromArgs (release 2): %v", err)
+		t.Fatalf("releasePackage (release 2): %v", err)
 	}
 	pkg := filepath.Join(out, "charly-2026.326.1922-2-x86_64.pkg.tar.zst")
 	if _, err := os.Stat(pkg); err != nil {
@@ -268,7 +320,7 @@ func TestGeneratePackagesSystemConfigFlag(t *testing.T) {
 			"--candy", "testdata/charly.yml", "--binary", binary, "--version", "2026.326.1922", "--arch", "amd64", "--formats", "archlinux", "--out", out,
 		}, extra...)
 		if err := run(t, args); err != nil {
-			t.Fatalf("runFromArgs %v: %v", extra, err)
+			t.Fatalf("releasePackage %v: %v", extra, err)
 		}
 		return filepath.Join(out, "charly-2026.326.1922-1-x86_64.pkg.tar.zst")
 	}
@@ -324,9 +376,11 @@ func TestReleasePackageWorksWhereItWasTyped(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout bytes.Buffer
-	err = releasePackage(sdk.Command{
-		Args:      []string{"--maintainer", "The Hive <packages@example.org>", "--license-file", "LICENSE", "--candy", "charly.yml", "--binary", "charly", "--version", "2026.225.1200", "--arch", "amd64", "--formats", "deb", "--out", "dist"},
+	err = releasePackage(context.Background(), sdk.Command{
 		Directory: dir, Stdout: &stdout, Stderr: io.Discard,
+	}, params.ReleasePackageArgument{
+		Candy: "charly.yml", Binary: "charly", Version: "2026.225.1200", Arch: "amd64", Out: "dist",
+		Maintainer: "The Hive <packages@example.org>", License_file: "LICENSE", Formats: []spec.Text{"deb"},
 	})
 	if err != nil {
 		t.Fatal(err)

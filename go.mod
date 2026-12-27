@@ -3,12 +3,11 @@ module github.com/opencharly/plugin-generate-packages
 go 1.27.5
 
 require (
-	github.com/alecthomas/kong v1.17.0
 	github.com/google/licensecheck v0.3.1
 	github.com/goreleaser/nfpm/v2 v2.47.0
 	github.com/klauspost/compress v1.20.0
-	github.com/opencharly/sdk v0.2026360.2346
-	github.com/opencharly/spec v0.2026360.1737
+	github.com/opencharly/sdk v0.2026361.700
+	github.com/opencharly/spec v0.2026361.612
 	go.yaml.in/yaml/v4 v4.0.0
 )
 
@@ -22,6 +21,7 @@ require (
 	github.com/Masterminds/sprig/v3 v3.3.0 // indirect
 	github.com/Microsoft/go-winio v0.6.3-0.20251027160822-ad3df93bed29 // indirect
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
+	github.com/alecthomas/kong v1.17.0 // indirect
 	github.com/blakesmith/ar v0.0.0-20190502131153-809d4375e1fb // indirect
 	github.com/cavaliergopher/cpio v1.0.1 // indirect
 	github.com/cloudflare/circl v1.6.3 // indirect

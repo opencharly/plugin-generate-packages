@@ -8,7 +8,6 @@
 package generatepackages
 
 import (
-	"context"
 	"fmt"
 	"os"
 
@@ -41,11 +40,9 @@ type server struct{ *sdk.Meta }
 // NewServer is the plugin's method-table server.
 func NewServer() pb.CharlyServer { return server{NewMeta()} }
 
-// Run answers the `run` row.
+// Run answers the `run` row: the command takes the arguments its definition names (D-CLI-8).
 func (server) Run(stream pb.Charly_RunServer) error {
-	return sdk.ServeCommand(stream, word, func(_ context.Context, cmd sdk.Command) error {
-		return releasePackage(cmd)
-	})
+	return sdk.ServeCommandOf(stream, word, releasePackage)
 }
 
 // CLIMain refuses: charly runs the command, and tells it where it was typed.
