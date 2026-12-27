@@ -7,7 +7,7 @@ require (
 	github.com/google/licensecheck v0.3.1
 	github.com/goreleaser/nfpm/v2 v2.47.0
 	github.com/klauspost/compress v1.20.0
-	github.com/opencharly/sdk v0.2026360.405
+	github.com/opencharly/sdk v0.2026360.2346
 	github.com/opencharly/spec v0.2026360.1737
 	go.yaml.in/yaml/v4 v4.0.0
 )
