@@ -62,7 +62,4 @@ type ReleasePackageArgument struct {
 
 	// The logo file msix requires.
 	Msix_logo spec.Text `yaml:"msix_logo,omitempty" json:"msix_logo,omitempty"`
-
-	// The system configuration the package installs at /etc/charly/charly.yml.
-	System_config spec.Text `yaml:"system_config,omitempty" json:"system_config,omitempty"`
 }

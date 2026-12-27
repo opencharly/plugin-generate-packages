@@ -38,6 +38,4 @@ import "github.com/opencharly/spec/schema"
 	msix_pfx?: schema.#Text
 	// The logo file msix requires.
 	msix_logo?: schema.#Text
-	// The system configuration the package installs at /etc/charly/charly.yml.
-	system_config?: schema.#Text
 }

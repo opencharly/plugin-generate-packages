@@ -41,21 +41,20 @@ func releasePackage(_ context.Context, c sdk.Command, a params.ReleasePackageArg
 		formats = append(formats, string(f))
 	}
 	written, err := packagekit.Build(pkg, packagekit.BuildOptions{
-		Binary:       at(a.Binary),
-		Description:  node.Description,
-		Version:      string(a.Version),
-		Release:      string(a.Release),
-		Maintainer:   string(a.Maintainer),
-		Homepage:     string(a.Homepage),
-		License:      license,
-		Arch:         string(a.Arch),
-		Variant:      string(a.Variant),
-		Formats:      formats,
-		Out:          at(a.Out),
-		SigningKey:   at(a.Signing_key),
-		MSIXPFX:      at(a.Msix_pfx),
-		MSIXLogo:     at(a.Msix_logo),
-		SystemConfig: at(a.System_config),
+		Binary:      at(a.Binary),
+		Description: node.Description,
+		Version:     string(a.Version),
+		Release:     string(a.Release),
+		Maintainer:  string(a.Maintainer),
+		Homepage:    string(a.Homepage),
+		License:     license,
+		Arch:        string(a.Arch),
+		Variant:     string(a.Variant),
+		Formats:     formats,
+		Out:         at(a.Out),
+		SigningKey:  at(a.Signing_key),
+		MSIXPFX:     at(a.Msix_pfx),
+		MSIXLogo:    at(a.Msix_logo),
 	})
 	if err != nil {
 		return fmt.Errorf("%s: build: %w", typed, err)

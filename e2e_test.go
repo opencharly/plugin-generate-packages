@@ -69,8 +69,6 @@ func argsOf(t *testing.T, flags []string) params.ReleasePackageArgument {
 			a.Msix_pfx = spec.Text(value)
 		case "--msix-logo":
 			a.Msix_logo = spec.Text(value)
-		case "--system-config":
-			a.System_config = spec.Text(value)
 		default:
 			t.Fatalf("unknown flag %s", flags[i])
 		}
@@ -301,36 +299,6 @@ func readPkgFile(t *testing.T, pkgPath, name string) string {
 			t.Fatalf("read %s: %v", name, err)
 		}
 		return buf.String()
-	}
-}
-
-// TestGeneratePackagesSystemConfigFlag: --system-config hands the generated system
-// configuration to the build, and the package installs those exact bytes at
-// /etc/charly/charly.yml (D-PLUG-5); a build handed none ships none.
-func TestGeneratePackagesSystemConfigFlag(t *testing.T) {
-	binary := writeFakeBinary(t, t.TempDir())
-	cfg := filepath.Join(t.TempDir(), "charly-system.yml")
-	want := "plugin:\n    box: {repo: opencharly/plugin-box, release: v2026.353.0953}\n"
-	if err := os.WriteFile(cfg, []byte(want), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	build := func(extra ...string) string {
-		out := t.TempDir()
-		args := append([]string{
-			"--candy", "testdata/charly.yml", "--binary", binary, "--version", "2026.326.1922", "--arch", "amd64", "--formats", "archlinux", "--out", out,
-		}, extra...)
-		if err := run(t, args); err != nil {
-			t.Fatalf("releasePackage %v: %v", extra, err)
-		}
-		return filepath.Join(out, "charly-2026.326.1922-1-x86_64.pkg.tar.zst")
-	}
-	with := build("--system-config", cfg)
-	if got := readPkgFile(t, with, "etc/charly/charly.yml"); got != want {
-		t.Errorf("the package carries %q at /etc/charly/charly.yml, want the handed bytes %q", got, want)
-	}
-	_, files, _ := readPkg(t, build())
-	if files["etc/charly/charly.yml"] {
-		t.Error("a build handed no system configuration still ships /etc/charly/charly.yml")
 	}
 }
 
