@@ -11,7 +11,7 @@ plugin is its command surface (Kong grammar, the run row and the schema).
 
 | Word | Surface |
 |---|---|
-| `subcommand:release-package` | the `charly release-package` CLI — build native packages per `packaging` variant and format |
+| `subcommand:release_package` | the `charly release-package` CLI — build native packages per `packaging` variant and format |
 
 ## How to use it
 

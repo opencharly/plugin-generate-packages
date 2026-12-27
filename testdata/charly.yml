@@ -1,16 +1,14 @@
-fixture:
-    candy:
-        description: |-
-            Test fixture for the release-package plugin e2e — a minimal candy
-            carrying a `packaging:` section (the single metadata source the plugin
-            reads). The binary + plugins are fabricated in the test.
-        packaging:
-            name: charly
-            format: [deb, rpm, pac]
-            depend:
-                deb: [podman]
-                rpm: [podman]
-                pac: [podman]
-            variant:
-                charly: {}
-                minimal: {}
+fixture-packaging:
+    description: |-
+        Test fixture for the release-package plugin e2e: the packaging node of a
+        charly.yml. The binary is fabricated in the test.
+    packaging:
+        name: charly
+        format: [deb, rpm, pac]
+        depend:
+            deb: [podman]
+            rpm: [podman]
+            pac: [podman]
+        variant:
+            charly: {}
+            minimal: {}

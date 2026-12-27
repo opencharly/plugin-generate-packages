@@ -289,7 +289,7 @@ func TestGeneratePackagesSystemConfigFlag(t *testing.T) {
 func TestReleasePackageRefusesAVariantWhosePackagesItCannotKnow(t *testing.T) {
 	dir := t.TempDir()
 	doc := filepath.Join(dir, "charly.yml")
-	if err := os.WriteFile(doc, []byte("fixture:\n    candy:\n        packaging:\n            name: charly\n            variant:\n                charly: {depend: [secret]}\n            formats: {deb: {}}\n"), 0o644); err != nil {
+	if err := os.WriteFile(doc, []byte("fixture-packaging:\n    packaging:\n        name: charly\n        format: [deb]\n        variant:\n            charly: {depend: [secret]}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "dist")
