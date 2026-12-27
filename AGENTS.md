@@ -33,8 +33,9 @@ Canonical files:
 
 - `go build ./...` at the repo root — compile the plugin module.
 - `go test -count=1 ./...` at the repo root — the CLI parse tests +
-  the e2e (builds a real package per format + per variant); `-count=1` keeps the
-  cache from hiding a manifest-only change.
+  the packagekit tests, the e2e (builds a real package per format and per variant), the
+  publisher tests, the repository and schema tests through `plugintest` and the `params`
+  tests; `-count=1` keeps the cache from hiding a manifest-only change.
 - `charly box validate` at the repo root — the structural check (the candy +
   `module:`, `provide:` and `step:`, CUE schema).
 - The merge gate is the **org-wide** `charly/pr-validator` (required check

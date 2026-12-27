@@ -116,7 +116,7 @@ func TestBuildInfoVariantRelationships(t *testing.T) {
 	// format-derived, so assert it directly.
 	for _, format := range []string{"archlinux", "deb", "rpm"} {
 		family := pkg.PackageNames()
-		for _, variant := range VariantNames(pkg) {
+		for _, variant := range []string{"charly", "full", "minimal"} {
 			info, release, err := BuildInfo(pkg, format, BuildOptions{
 				Binary: binary, Version: "2026.225.1200",
 				Arch: "amd64", Variant: variant,

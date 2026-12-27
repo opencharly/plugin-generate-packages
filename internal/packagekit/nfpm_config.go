@@ -27,7 +27,7 @@ type BuildOptions struct {
 	License     string   // the SPDX identifier of the license (LicenseOf)
 	Release     string   // the package release (pkgrel) for a REPUBLISH; "" keeps nFPM's own naming (no suffix for deb, -1 for rpm/archlinux)
 	Arch        string   // GOARCH name (amd64/arm64)
-	Variant     string   // the variant name ("" = the format's default)
+	Variant     string   // the variant name ("" = the one keyed by the packaging name)
 	Formats     []string // the nFPM formats to build
 	Out         string   // the output dir
 	SigningKey  string   // deb/rpm GPG key file (passphrase via NFPM_PASSPHRASE)
@@ -52,7 +52,7 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 	if err != nil {
 		return nil, func() {}, err
 	}
-	if opts.SystemConfig != "" && configFormats[format] {
+	if opts.SystemConfig != "" {
 		sys, err := systemConfigContent(opts.SystemConfig)
 		if err != nil {
 			return nil, func() {}, err
@@ -153,10 +153,6 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 
 	return info, release, nil
 }
-
-// configFormats are the nFPM formats that ship the system-wide config at
-// /etc/charly/charly.yml. msix (Windows) has no /etc — excluded.
-var configFormats = map[string]bool{"deb": true, "rpm": true, "archlinux": true}
 
 // buildContents is the content every variant ships: the charly binary.
 func buildContents(binary string) (files.Contents, error) {

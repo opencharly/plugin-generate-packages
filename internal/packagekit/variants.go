@@ -9,7 +9,6 @@ package packagekit
 import (
 	"fmt"
 	"slices"
-	"sort"
 
 	"github.com/opencharly/sdk/deploykit"
 	"github.com/opencharly/spec/spec"
@@ -36,23 +35,4 @@ func ResolveVariant(pkg *spec.Packaging, format, variant string) (name string, v
 		return "", nil, fmt.Errorf("packaging.variant has no %q entry", variant)
 	}
 	return pkg.VariantPackageName(variant), v, nil
-}
-
-// VariantNames returns the variant keys, the one keyed by the packaging name first
-// and the rest sorted. The distro workflows loop over them.
-func VariantNames(pkg *spec.Packaging) []string {
-	if pkg == nil {
-		return nil
-	}
-	var names []string
-	for variant := range pkg.Variant {
-		if variant != pkg.Name {
-			names = append(names, variant)
-		}
-	}
-	sort.Strings(names)
-	if pkg.Variant[pkg.Name] != nil {
-		names = append([]string{pkg.Name}, names...)
-	}
-	return names
 }

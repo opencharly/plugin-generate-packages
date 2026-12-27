@@ -352,6 +352,21 @@ func TestReleasePackageRefusesAVariantWhosePackagesItCannotKnow(t *testing.T) {
 	}
 }
 
+// A variant naming plugins in its `plugin` list needs their OS packages (D-CANDY-6) too; without them
+// the command writes nothing.
+func TestReleasePackageRefusesAVariantWhosePluginListItCannotKnow(t *testing.T) {
+	dir := t.TempDir()
+	doc := filepath.Join(dir, "charly.yml")
+	if err := os.WriteFile(doc, []byte("fixture-packaging:\n    packaging:\n        name: charly\n        format: [deb]\n        variant:\n            charly: {plugin: [secret]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "dist")
+	err := run(t, []string{"--candy", doc, "--binary", writeFakeBinary(t, dir), "--version", "2026.225.1200", "--arch", "amd64", "--formats", "deb", "--out", out})
+	if err == nil || !strings.Contains(err.Error(), "secret") {
+		t.Errorf("err = %v, want one that names the plugin", err)
+	}
+}
+
 // An unknown variant fails naming it, rather than building nothing or the default.
 func TestReleasePackageRefusesAnUnknownVariant(t *testing.T) {
 	dir := t.TempDir()

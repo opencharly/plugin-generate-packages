@@ -56,20 +56,19 @@ func TestResolveVariantUnknown(t *testing.T) {
 	}
 }
 
-func TestVariantNames(t *testing.T) {
-	pkg := testPackaging()
-	got := VariantNames(pkg)
-	want := []string{"charly", "full", "minimal"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("VariantNames = %v, want %v", got, want)
-	}
-}
-
 func TestResolveVariantRefusesAnIncompletePackaging(t *testing.T) {
 	if _, _, err := ResolveVariant(nil, "deb", ""); err == nil {
 		t.Fatal("a nil packaging must be refused")
 	}
 	if _, _, err := ResolveVariant(&spec.Packaging{Format: []string{"deb"}}, "deb", ""); err == nil {
 		t.Fatal("a packaging without a name must be refused")
+	}
+}
+
+func TestResolveVariantRefusesAFormatTheNodeDoesNotDeclare(t *testing.T) {
+	pkg := testPackaging()
+	pkg.Format = []string{"deb"}
+	if _, _, err := ResolveVariant(pkg, "rpm", ""); err == nil {
+		t.Fatal("a registered format the node's format list does not declare must be refused")
 	}
 }

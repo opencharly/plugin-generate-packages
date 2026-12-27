@@ -22,3 +22,9 @@ func TestTheSchemaTakesWhatTheCommandTakes(t *testing.T) {
 		},
 	})
 }
+
+func TestCLIMainRefuses(t *testing.T) {
+	if rc := CLIMain([]string{"--candy", "charly.yml"}); rc != 2 {
+		t.Errorf("CLIMain = %d, want 2: charly runs the command", rc)
+	}
+}

@@ -46,7 +46,7 @@ func readPkgInfo(t *testing.T, path string) string {
 	return ""
 }
 
-// TestBuild exercises the full nFPM build for every registered format from a
+// TestBuild exercises the full nFPM build for deb, rpm and archlinux from a
 // fixture packaging section + binary, and asserts the written
 // package structure (contents + deps + variant relationships).
 func TestBuild(t *testing.T) {

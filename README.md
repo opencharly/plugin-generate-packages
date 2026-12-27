@@ -49,8 +49,7 @@ charly release-package \
 - **`--formats`** lists the nFPM formats to build; without it the formats are those
   the node's `format` list declares.
 - **`--system-config`** installs the generated system configuration at
-  `/etc/charly/charly.yml` as a no-replace config file; deb, rpm and archlinux carry
-  it, msix has no `/etc`.
+  `/etc/charly/charly.yml` as a no-replace config file in every package it builds.
 - **Depends** of a package is core's own `depend` for the format plus the OS
   packages of the plugins the variant names. Until core answers the store
   `plugin_package`, a variant that names plugins is refused by name rather than
@@ -86,8 +85,10 @@ go build ./...
 go test -count=1 ./...
 ```
 
-The e2e tests start the plugin as core does and build real deb, rpm and Arch
-packages of the `testdata/charly.yml` fixture, reading the Arch package back.
+`TestGeneratePackagesE2E` drives `releasePackage` in-process and builds real deb,
+rpm and Arch packages of the `testdata/charly.yml` fixture, reading the Arch
+package back; `TestTheRepositorySaysWhatThePluginDescribes` starts `cmd/serve`
+through `plugintest`.
 
 ## Layout
 
