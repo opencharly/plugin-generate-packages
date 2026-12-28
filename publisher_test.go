@@ -75,6 +75,35 @@ func TestADebPackageSaysWhoPublishesIt(t *testing.T) {
 	}
 }
 
+// The packages carry the packaging node's own description: the Arch .PKGINFO's pkgdesc and the
+// deb control's Description (D-CANDY-11).
+func TestThePackagesCarryTheNodesDescription(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), []byte("fixture-packaging:\n    description: The hive packaging fixture.\n    packaging:\n        name: charly\n        format: [deb, pac]\n        variant:\n            charly: {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte(ownLicense(t)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeFakeBinary(t, dir)
+	var out strings.Builder
+	if err := releasePackage(context.Background(), sdk.Command{Directory: dir, Stdout: &out, Stderr: &out}, params.ReleasePackageArgument{
+		Candy: "charly.yml", Binary: "charly", Version: "2026.225.1200", Arch: "amd64", Out: "dist",
+		Maintainer: "The Hive <packages@example.org>", License_file: "LICENSE",
+		Formats: []spec.Text{"deb", "archlinux"},
+	}); err != nil {
+		t.Fatalf("releasePackage: %v\n%s", err, out.String())
+	}
+	info, _, _ := readPkg(t, filepath.Join(dir, "dist", "charly-2026.225.1200-1-x86_64.pkg.tar.zst"))
+	if !strings.Contains(info, "pkgdesc = The hive packaging fixture.\n") {
+		t.Errorf(".PKGINFO lacks the node's description:\n%s", info)
+	}
+	control := readDebControl(t, filepath.Join(dir, "dist", "charly_2026.225.1200_amd64.deb"))
+	if !strings.Contains(control, "Description: The hive packaging fixture.") {
+		t.Errorf("deb control lacks the node's description:\n%s", control)
+	}
+}
+
 func TestAPackageWithoutAPublisherOrALicenseIsRefused(t *testing.T) {
 	mit := ownLicense(t)
 	for name, c := range map[string]struct{ maintainer, license, want string }{

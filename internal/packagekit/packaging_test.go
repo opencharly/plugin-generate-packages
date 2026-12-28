@@ -48,6 +48,19 @@ func TestParsePackaging(t *testing.T) {
 	}
 }
 
+// An empty document and a sequence root whose odd entry is a mapping are refused as no packaging
+// section, never crashed on or mis-read.
+func TestParsePackagingRefusesEmptyAndNonMapping(t *testing.T) {
+	for name, data := range map[string]string{
+		"empty":    "",
+		"sequence": "- first\n- description: d\n  packaging:\n    name: charly\n    format: [deb]\n",
+	} {
+		if _, err := ParsePackaging([]byte(data)); err == nil || !strings.Contains(err.Error(), "no packaging") {
+			t.Errorf("%s: err = %v, want one saying no packaging", name, err)
+		}
+	}
+}
+
 func TestParsePackagingMissing(t *testing.T) {
 	_, err := ParsePackaging([]byte("some-node:\n    description: no packaging here\n"))
 	if err == nil {

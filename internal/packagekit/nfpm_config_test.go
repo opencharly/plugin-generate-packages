@@ -78,6 +78,41 @@ func TestBuildInfoKeepsTheCalVerAsWritten(t *testing.T) {
 	}
 }
 
+// A signing key the call names reaches the deb and rpm signature fields; with none, neither is set.
+func TestBuildInfoSigningKey(t *testing.T) {
+	binary := fixtureBinary(t)
+	for _, format := range []string{"deb", "rpm"} {
+		signed, release, err := BuildInfo(testPackaging(), format, BuildOptions{
+			Binary: binary, Version: "2026.225.1200", Arch: "amd64", Variant: "minimal", SigningKey: "/keys/charly.gpg",
+		})
+		t.Cleanup(release)
+		if err != nil {
+			t.Fatalf("BuildInfo %s: %v", format, err)
+		}
+		if got := keyFile(signed, format); got != "/keys/charly.gpg" {
+			t.Errorf("%s Signature.KeyFile = %q, want /keys/charly.gpg", format, got)
+		}
+		plain, release, err := BuildInfo(testPackaging(), format, BuildOptions{
+			Binary: binary, Version: "2026.225.1200", Arch: "amd64", Variant: "minimal",
+		})
+		t.Cleanup(release)
+		if err != nil {
+			t.Fatalf("BuildInfo %s: %v", format, err)
+		}
+		if got := keyFile(plain, format); got != "" {
+			t.Errorf("%s Signature.KeyFile = %q with no key, want empty", format, got)
+		}
+	}
+}
+
+// keyFile is the signing key file of the deb or rpm signature section.
+func keyFile(info *nfpm.Info, format string) string {
+	if format == "deb" {
+		return info.Deb.Signature.KeyFile
+	}
+	return info.RPM.Signature.KeyFile
+}
+
 // The packages of a variant are core's own for the format and those of the plugins it names, each once.
 func TestBuildInfoDependsOnThePluginsPackages(t *testing.T) {
 	pkg := testPackaging()
