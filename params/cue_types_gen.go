@@ -13,6 +13,8 @@ type ReleasePackageSubcommand struct {
 
 	Mutates bool `yaml:"mutates,omitempty" json:"mutates"`
 
+	Interactive bool `yaml:"interactive,omitempty" json:"interactive"`
+
 	Argument ReleasePackageArgument `yaml:"argument,omitempty" json:"argument"`
 
 	Place []spec.ArgumentName `yaml:"place,omitempty" json:"place,omitempty"`
@@ -48,7 +50,8 @@ type ReleasePackageArgument struct {
 	// The variant to build (default: the one keyed by the packaging name).
 	Variant spec.Text `yaml:"variant,omitempty" json:"variant,omitempty"`
 
-	// The formats to build (one --formats per format; default: the packaging node's format list).
+	// The nFPM formats to build: `deb`, `rpm` or `archlinux` (one --formats per format; default: the
+	// packaging node's format list, whose tags are `deb`, `rpm` and `pac`).
 	Formats []spec.Text `yaml:"formats,omitempty" json:"formats,omitempty"`
 
 	// The directory the packages are written to.

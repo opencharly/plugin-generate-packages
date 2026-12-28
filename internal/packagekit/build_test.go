@@ -149,6 +149,17 @@ func TestBuildRefusesRetiredFormats(t *testing.T) {
 	}
 }
 
+// A packaging node whose `format` list names no buildable format, called with no Formats, is
+// refused naming the list: nothing is built silently.
+func TestBuildRefusesAPackagingWithNoBuildableFormat(t *testing.T) {
+	pkg := testPackaging()
+	pkg.Format = []string{"apk", "ipk"}
+	_, err := Build(pkg, BuildOptions{Binary: fixtureBinary(t), Version: "2026.225.1200", Arch: "amd64", Variant: "minimal", Out: t.TempDir()})
+	if err == nil || !strings.Contains(err.Error(), "apk") {
+		t.Errorf("err = %v, want one naming the format list", err)
+	}
+}
+
 // Build with no Formats builds the formats the packaging node's `format` list declares.
 func TestBuildUsesTheDeclaredFormats(t *testing.T) {
 	written, err := Build(testPackaging(), BuildOptions{

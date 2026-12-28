@@ -28,7 +28,8 @@ import "github.com/opencharly/spec/schema"
 	arch!: schema.#Text
 	// The variant to build (default: the one keyed by the packaging name).
 	variant?: schema.#Text
-	// The formats to build (one --formats per format; default: the packaging node's format list).
+	// The nFPM formats to build: `deb`, `rpm` or `archlinux` (one --formats per format; default: the
+	// packaging node's format list, whose tags are `deb`, `rpm` and `pac`).
 	formats?: [...schema.#Text]
 	// The directory the packages are written to.
 	out!: schema.#Text

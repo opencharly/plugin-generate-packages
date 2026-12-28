@@ -30,10 +30,14 @@ func DeclaredFormats(pkg *spec.Packaging) []string {
 }
 
 // Build builds the requested formats for one (variant, arch) and returns the
-// written package file paths. Formats defaults to those the packaging node declares.
+// written package file paths. Formats defaults to those the packaging node declares; a node
+// whose `format` list names no buildable format is refused, naming the list.
 func Build(pkg *spec.Packaging, opts BuildOptions) ([]string, error) {
 	if len(opts.Formats) == 0 {
 		opts.Formats = DeclaredFormats(pkg)
+	}
+	if len(opts.Formats) == 0 {
+		return nil, fmt.Errorf("packaging.format %v names no format this build can build", pkg.Format)
 	}
 	if err := os.MkdirAll(opts.Out, 0o755); err != nil {
 		return nil, fmt.Errorf("create out dir: %w", err)

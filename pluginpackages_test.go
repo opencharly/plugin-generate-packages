@@ -231,6 +231,86 @@ func TestAnInheritedWordAddsTheNamedOsNodesKeys(t *testing.T) {
 	}
 }
 
+// The first key of the target os node that the plugin's `os_override:` holds stands in the place
+// of its `package:` list, most specific first (D-CANDY-6, D-SRC-2): ubuntu wins over the debian
+// override it inherits.
+func TestTheFirstMatchingOverrideKeyWins(t *testing.T) {
+	raw := `{
+  "ubuntu.ubuntu-26-04": {"identity": "ubuntu-26-04", "kind": "os", "body": {"description": "d", "family": "ubuntu", "inherit": ["debian"]}},
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"], "os_override": {"ubuntu": {"package": ["gnupg-ubuntu"]}, "debian": {"package": ["gnupg-debian"]}}}}
+}`
+	pkg := testPackaging()
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"deb"}, nodeSet(t, raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gnupg-ubuntu"}; !reflect.DeepEqual(got["deb"], want) {
+		t.Errorf("deb packages = %v, want %v from the more specific ubuntu override", got["deb"], want)
+	}
+}
+
+// The packages of the plugins a variant names are a union, each package once (D-CANDY-6): a
+// package two plugins name, or one plugin lists twice, appears once.
+func TestAPackageIsListedOnce(t *testing.T) {
+	raw := `{
+  "a.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"]}},
+  "b.plugin-clean": {"identity": "plugin-clean", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-clean", "provide": {"subcommand": {"clean": {}}}, "package": ["gnupg", "bash", "gnupg"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	v := &spec.PackagingVariant{Depend: []string{"secret", "clean"}}
+	got, err := resolveVariantPackages("x", v, []string{"archlinux"}, nodeSet(t, raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gnupg", "bash"}; !reflect.DeepEqual(got["archlinux"], want) {
+		t.Errorf("archlinux packages = %v, want %v, each once", got["archlinux"], want)
+	}
+}
+
+// A word a variant lists in both `plugin:` and `depend:` is one plugin, named once in the refusal
+// when the store does not hold it.
+func TestAWordInBothListsIsNamedOnce(t *testing.T) {
+	v := &spec.PackagingVariant{Plugin: []string{"absent"}, Depend: []string{"absent"}}
+	_, err := resolveVariantPackages("x", v, []string{"deb"}, nodeSet(t, storeNodes))
+	if err == nil || strings.Count(err.Error(), "absent") != 1 {
+		t.Errorf("err = %v, want one naming absent once", err)
+	}
+}
+
+// A word-class `provide:` entry that is not a map is skipped, not a panic: a malformed store
+// answer does not crash the command.
+func TestANonMapProvideEntryIsSkipped(t *testing.T) {
+	raw := `{
+  "a.plugin-doctor": {"identity": "plugin-doctor", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-doctor", "provide": {"subcommand": {"doctor": {}}, "kind": "not-a-map"}, "package": ["gnupg"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	v := &spec.PackagingVariant{Depend: []string{"doctor"}}
+	got, err := resolveVariantPackages("x", v, []string{"archlinux"}, nodeSet(t, raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gnupg"}; !reflect.DeepEqual(got["archlinux"], want) {
+		t.Errorf("archlinux packages = %v, want %v", got["archlinux"], want)
+	}
+}
+
+// An os node with an empty family adds no empty key: an `os_override:` entry keyed `""` never
+// applies.
+func TestAnEmptyFamilyKeyIsIgnored(t *testing.T) {
+	raw := `{
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": ""}},
+  "a.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"], "os_override": {"": {"package": ["gnupg-empty"]}}}}
+}`
+	pkg := testPackaging()
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"archlinux"}, nodeSet(t, raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gnupg"}; !reflect.DeepEqual(got["archlinux"], want) {
+		t.Errorf("archlinux packages = %v, want %v", got["archlinux"], want)
+	}
+}
+
 // An os_override entry that names no packages leaves the plugin's own `package:` list standing
 // (D-CANDY-6).
 func TestAnOverrideWithoutPackagesLeavesThePluginsList(t *testing.T) {
