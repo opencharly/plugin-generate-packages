@@ -193,10 +193,10 @@ func TestAFormatWithNoOsNodeNamedIsRefused(t *testing.T) {
 }
 
 // Only a plugin candy — one with `module:` — is a plugin by its provided words: a box or candy
-// that provides an endpoint is not one (D-PLUG-1, D-PROTO-21).
+// that provides a word and has no `module:` is not one (D-PLUG-1, D-PROTO-21).
 func TestANonPluginCandyIsNoPlugin(t *testing.T) {
 	raw := `{
-  "web": {"identity": "web", "kind": "candy", "body": {"description": "d", "provide": {"endpoint": {"web": {}}}, "package": ["nginx"]}},
+  "web": {"identity": "web", "kind": "candy", "body": {"description": "d", "provide": {"subcommand": {"web": {}}}, "package": ["nginx"]}},
   "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
 }`
 	plugins, _, err := readNodes(nodeSet(t, raw))
@@ -248,20 +248,62 @@ func TestAnOverrideWithoutPackagesLeavesThePluginsList(t *testing.T) {
 	}
 }
 
-// A plugin word is one word written with underscores or hyphens (D-NAME-2): a variant naming
-// `release-package` finds the plugin whose provided word is `release_package`.
-func TestAWordReadsUnderscoresAsHyphens(t *testing.T) {
+// A plugin word is compared as it is written (D-NAME-2, D-LAW-1): the provided word is
+// `release_package`, so a variant naming `release-package` does not find it, and one naming
+// `release_package` does.
+func TestAWordIsComparedAsWritten(t *testing.T) {
 	raw := `{
   "rel.plugin-generate-packages": {"identity": "plugin-generate-packages", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-generate-packages", "provide": {"subcommand": {"release_package": {}}}, "package": ["gnupg"]}},
   "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
 }`
-	v := &spec.PackagingVariant{Plugin: []string{"release-package"}}
-	got, err := resolveVariantPackages("shipped", v, []string{"archlinux"}, nodeSet(t, raw))
+	hyphen := &spec.PackagingVariant{Plugin: []string{"release-package"}}
+	if _, err := resolveVariantPackages("shipped", hyphen, []string{"archlinux"}, nodeSet(t, raw)); err == nil || !strings.Contains(err.Error(), "release-package") {
+		t.Errorf("err = %v, want one naming release-package as not in the store", err)
+	}
+	exact := &spec.PackagingVariant{Plugin: []string{"release_package"}}
+	got, err := resolveVariantPackages("shipped", exact, []string{"archlinux"}, nodeSet(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"gnupg"}; !reflect.DeepEqual(got["archlinux"], want) {
 		t.Errorf("archlinux packages = %v, want %v", got["archlinux"], want)
+	}
+}
+
+// An api name is no plugin word (D-LAW-10): a variant naming an api a plugin provides does not
+// resolve that plugin; only the word role classes do.
+func TestAnApiNameIsNoPluginWord(t *testing.T) {
+	raw := `{
+  "pod.plugin-podman": {"identity": "plugin-podman", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-podman", "provide": {"driver": {"podman": {}}, "api": {"image_load": {}}}, "package": ["gnupg"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	api := &spec.PackagingVariant{Depend: []string{"image_load"}}
+	if _, err := resolveVariantPackages("shipped", api, []string{"archlinux"}, nodeSet(t, raw)); err == nil || !strings.Contains(err.Error(), "image_load") {
+		t.Errorf("err = %v, want one naming image_load as not a plugin word", err)
+	}
+	word := &spec.PackagingVariant{Depend: []string{"podman"}}
+	got, err := resolveVariantPackages("shipped", word, []string{"archlinux"}, nodeSet(t, raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gnupg"}; !reflect.DeepEqual(got["archlinux"], want) {
+		t.Errorf("archlinux packages = %v, want %v from the driver word", got["archlinux"], want)
+	}
+}
+
+// Two os nodes of one name reached through an inherited word are an ambiguity, refused rather
+// than picked (D-SRC-2).
+func TestTwoOsNodesOfAnAncestorNameAreRefused(t *testing.T) {
+	raw := `{
+  "fedora-43.fedora-43": {"identity": "fedora-43", "kind": "os", "body": {"description": "d", "family": "fedora", "inherit": ["rhel"]}},
+  "a.rhel": {"identity": "rhel", "kind": "os", "body": {"description": "d", "family": "one"}},
+  "b.rhel": {"identity": "rhel", "kind": "os", "body": {"description": "d", "family": "two"}},
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"]}}
+}`
+	pkg := testPackaging()
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"rpm"}, nodeSet(t, raw))
+	if err == nil || !strings.Contains(err.Error(), "2 os nodes named rhel") {
+		t.Errorf("err = %v, want one refusing the two rhel nodes", err)
 	}
 }
 

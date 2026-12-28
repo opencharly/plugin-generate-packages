@@ -23,12 +23,6 @@ var formatOS = map[string][]string{
 	"deb": {"debian", "ubuntu"},
 }
 
-// pluginWord is the word a plugin is named by in a variant, with the registry's underscores read
-// as the hyphens a word is typed with (D-NAME-2): `release_package` and `release-package` are one word.
-func pluginWord(word string) string {
-	return strings.ReplaceAll(word, "_", "-")
-}
-
 // namedPlugins are the plugins a variant names, each once, in the order the variant lists them.
 func namedPlugins(v *spec.PackagingVariant) []string {
 	var out []string
@@ -106,7 +100,7 @@ func resolveVariantPackages(name string, v *spec.PackagingVariant, formats []str
 	}
 	var missing []string
 	for _, word := range named {
-		if _, ok := plugins[pluginWord(word)]; !ok {
+		if _, ok := plugins[word]; !ok {
 			missing = append(missing, word)
 		}
 	}
@@ -123,7 +117,11 @@ func resolveVariantPackages(name string, v *spec.PackagingVariant, formats []str
 		if err != nil {
 			return nil, fmt.Errorf("format %s: %w", format, err)
 		}
-		byFormat[format], err = resolvePluginPackages(named, plugins, overrideKeys(target, osNodes))
+		keys, err := overrideKeys(target, osNodes)
+		if err != nil {
+			return nil, fmt.Errorf("format %s: %w", format, err)
+		}
+		byFormat[format], err = resolvePluginPackages(named, plugins, keys)
 		if err != nil {
 			return nil, fmt.Errorf("format %s: %w", format, err)
 		}
@@ -131,8 +129,13 @@ func resolveVariantPackages(name string, v *spec.PackagingVariant, formats []str
 	return byFormat, nil
 }
 
-// readNodes splits the node store's answer: every plugin candy by each word its `provide:` lists,
-// and every os node.
+// wordClasses are the `provide:` role classes whose entries a plugin serves as words (D-PLUG-1):
+// a kind, a driver, a verb, a subcommand and a capability type. An api is not a word (D-LAW-10),
+// and the other classes name things a project declares.
+var wordClasses = map[string]bool{"kind": true, "driver": true, "verb": true, "subcommand": true, "type": true}
+
+// readNodes splits the node store's answer: every plugin candy by each word of the role classes
+// its `provide:` lists, and every os node.
 func readNodes(nodes spec.NodeSet) (map[string]candyNode, []osNode, error) {
 	plugins := map[string]candyNode{}
 	var osNodes []osNode
@@ -147,13 +150,16 @@ func readNodes(nodes spec.NodeSet) (map[string]candyNode, []osNode, error) {
 			if body.Module == "" {
 				continue // a candy that is no plugin
 			}
-			for _, class := range body.Provide {
-				words, ok := class.(map[string]any)
+			for class, entries := range body.Provide {
+				if !wordClasses[class] {
+					continue
+				}
+				words, ok := entries.(map[string]any)
 				if !ok {
 					continue
 				}
 				for word := range words {
-					plugins[pluginWord(word)] = body
+					plugins[word] = body
 				}
 			}
 		case "os":
@@ -227,31 +233,39 @@ func osNodeNames(nodes []osNode) string {
 
 // overrideKeys are the keys a plugin's `os_override:` is read against for the target os node, most
 // specific first: the node's own name, its family, and the words it inherits, in their order, each
-// followed by those the os node of that name adds the same way (D-SRC-2).
-func overrideKeys(target osNode, osNodes []osNode) []string {
-	byName := map[string]osNode{}
+// followed by those the os node of that name adds the same way (D-SRC-2). Two os nodes of one name
+// are an ambiguity, refused rather than picked.
+func overrideKeys(target osNode, osNodes []osNode) ([]string, error) {
+	byName := map[string][]osNode{}
 	for _, n := range osNodes {
-		if _, ok := byName[n.Identity]; !ok {
-			byName[n.Identity] = n
-		}
+		byName[n.Identity] = append(byName[n.Identity], n)
 	}
 	var out []string
 	seen := map[string]bool{}
-	var add func(words ...string)
-	add = func(words ...string) {
+	var add func(words ...string) error
+	add = func(words ...string) error {
 		for _, w := range words {
 			if w == "" || seen[w] {
 				continue
 			}
 			seen[w] = true
 			out = append(out, w)
-			if o, ok := byName[w]; ok {
-				add(append([]string{o.Family}, o.Inherit...)...)
+			switch ns := byName[w]; len(ns) {
+			case 0:
+			case 1:
+				if err := add(append([]string{ns[0].Family}, ns[0].Inherit...)...); err != nil {
+					return err
+				}
+			default:
+				return fmt.Errorf("the load holds %d os nodes named %s: the os node of that name is ambiguous (D-SRC-2)", len(ns), w)
 			}
 		}
+		return nil
 	}
-	add(append([]string{target.Identity, target.Family}, target.Inherit...)...)
-	return out
+	if err := add(append([]string{target.Identity, target.Family}, target.Inherit...)...); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // resolvePluginPackages reads the OS packages of every plugin the variant names, against the
@@ -261,7 +275,7 @@ func resolvePluginPackages(named []string, plugins map[string]candyNode, keys []
 	var out []string
 	seen := map[string]bool{}
 	for _, word := range named {
-		candy := plugins[pluginWord(word)]
+		candy := plugins[word]
 		entries := candy.Package
 		for _, k := range keys {
 			if override, ok := candy.OsOverride[k]; ok {

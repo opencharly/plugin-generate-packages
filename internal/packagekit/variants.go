@@ -18,23 +18,18 @@ import (
 // pair. variant == "" selects the variant keyed by the packaging name. The format
 // must be one the section builds (an entry of `format`).
 func ResolveVariant(pkg *spec.Packaging, format, variant string) (name string, v *spec.PackagingVariant, err error) {
-	if pkg == nil {
-		return "", nil, fmt.Errorf("no packaging section")
-	}
-	if pkg.Name == "" {
-		return "", nil, fmt.Errorf("packaging.name is empty")
-	}
-	if tag := deploykit.PackageFormatForNFPM(format); tag == "" || !slices.Contains(pkg.Format, tag) {
-		return "", nil, fmt.Errorf("packaging.format declares no package format for %q", format)
-	}
 	variant, v, err = Variant(pkg, variant)
 	if err != nil {
 		return "", nil, err
 	}
+	if tag := deploykit.PackageFormatForNFPM(format); tag == "" || !slices.Contains(pkg.Format, tag) {
+		return "", nil, fmt.Errorf("packaging.format declares no package format for %q", format)
+	}
 	return pkg.VariantPackageName(variant), v, nil
 }
 
-// Variant returns the variant key and its entry: "" names the one keyed by the packaging name.
+// Variant returns the variant key and its entry: "" names the one keyed by the packaging name. It
+// is the one place the packaging section and the variant entry are checked.
 func Variant(pkg *spec.Packaging, variant string) (string, *spec.PackagingVariant, error) {
 	if pkg == nil {
 		return "", nil, fmt.Errorf("no packaging section")

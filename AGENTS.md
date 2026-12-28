@@ -14,8 +14,8 @@ Canonical files:
 - `cli.go` — `releasePackage`: it builds the packages of the call's argument definition and prints their paths.
 - `pluginpackages.go` — the plugins a variant names: read from core's `node` store, resolved per
   os node. `pluginpackages_test.go` covers it through `plugintest`.
-- `schema/release-package.cue` — the self-contained
-  plugin schema.
+- `schema/release-package.cue` — the plugin schema: it imports
+  `github.com/opencharly/spec/schema` for `schema.#CommandRow` and `schema.#Text`.
 - `testdata/charly.yml` — the e2e packaging fixture.
 - `internal/packagekit/` — the packaging library: the `packaging` node, the variant and
   format resolution, the nFPM configuration and build, the Arch architecture map.
