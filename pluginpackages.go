@@ -162,9 +162,6 @@ func readNodes(nodes spec.NodeSet) (map[string]candyNode, []osNode, error) {
 				return nil, nil, err
 			}
 			body.Identity = string(n.Identity)
-			if body.Identity == "" {
-				body.Identity = name
-			}
 			osNodes = append(osNodes, body)
 		}
 	}

@@ -388,6 +388,29 @@ func (hostClient) Get(_ context.Context, in *pb.GetInput, _ ...grpc.CallOption) 
 	return &pb.GetOutput{Get: []byte(`{"node":` + storeNodes + `}`)}, nil
 }
 
+// emptyCore answers the `node` store get with a #StoreValue that lacks the `node` arm.
+type emptyCore struct{ pb.UnimplementedCharlyServer }
+
+func (emptyCore) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, error) {
+	if string(in.GetGet()) != `{"node":{"kind":["candy","os"]}}` {
+		return nil, callerror.Errorf("denied", "%s", in.GetGet())
+	}
+	return &pb.GetOutput{Get: []byte(`{}`)}, nil
+}
+
+// An answer of the `node` store that lacks the `node` arm is refused naming it; nothing is guessed.
+func TestAnAnswerWithoutTheNodeArmIsRefused(t *testing.T) {
+	dir := storeFixture(t)
+	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","formats":["deb"],"out":"dist"}`
+	status, said := call(t, emptyCore{}, dir, config)
+	if status == 0 || !strings.Contains(said, "node") {
+		t.Errorf("exit %d, output %q: want a failure naming the missing node arm", status, said)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "dist")); err == nil {
+		t.Error("the refused build wrote its output directory")
+	}
+}
+
 // storeFixture writes the packaging node, the license and a fake binary into a fresh directory.
 func storeFixture(t *testing.T) string {
 	t.Helper()
