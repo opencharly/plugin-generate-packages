@@ -14,7 +14,7 @@ import (
 
 // releasePackage builds the packages of the call and prints the path of each. A path the user typed
 // is relative to where the command was typed (D-PROTO-16).
-func releasePackage(_ context.Context, c sdk.Command, a params.ReleasePackageArgument) error {
+func releasePackage(ctx context.Context, c sdk.Command, a params.ReleasePackageArgument) error {
 	at := func(path spec.Text) string {
 		if path == "" || filepath.IsAbs(string(path)) {
 			return string(path)
@@ -26,9 +26,6 @@ func releasePackage(_ context.Context, c sdk.Command, a params.ReleasePackageArg
 		return fmt.Errorf("%s: load packaging: %w", typed, err)
 	}
 	pkg := node.Packaging
-	if err := pluginPackagesKnown(pkg, string(a.Variant)); err != nil {
-		return fmt.Errorf("%s: %w", typed, err)
-	}
 	if strings.TrimSpace(string(a.Maintainer)) == "" {
 		return fmt.Errorf("%s: --maintainer is empty: a package says who publishes it", typed)
 	}
@@ -39,6 +36,13 @@ func releasePackage(_ context.Context, c sdk.Command, a params.ReleasePackageArg
 	var formats []string
 	for _, f := range a.Formats {
 		formats = append(formats, string(f))
+	}
+	if len(formats) == 0 {
+		formats = packagekit.DeclaredFormats(pkg)
+	}
+	packages, err := pluginPackages(ctx, pkg, string(a.Variant), formats)
+	if err != nil {
+		return fmt.Errorf("%s: %w", typed, err)
 	}
 	written, err := packagekit.Build(pkg, packagekit.BuildOptions{
 		Binary:      at(a.Binary),
@@ -51,6 +55,7 @@ func releasePackage(_ context.Context, c sdk.Command, a params.ReleasePackageArg
 		Arch:        string(a.Arch),
 		Variant:     string(a.Variant),
 		Formats:     formats,
+		Packages:    packages,
 		Out:         at(a.Out),
 		SigningKey:  at(a.Signing_key),
 		MSIXPFX:     at(a.Msix_pfx),

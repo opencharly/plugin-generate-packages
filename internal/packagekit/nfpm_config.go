@@ -18,21 +18,21 @@ import (
 // BuildOptions is the input to a package build: the binary to package,
 // the version/arch/variant, the formats, and the signing keys.
 type BuildOptions struct {
-	Binary      string   // the charly binary to package
-	Description string   // the packaging node's description (D-CANDY-11)
-	Package     []string // the OS packages of the plugins the variant names, in this format (D-CANDY-6)
-	Version     string   // the CalVer
-	Maintainer  string   // who publishes the packages, as `Name <address>`
-	Homepage    string   // the page of the packages; "" names none
-	License     string   // the SPDX identifier of the license (LicenseOf)
-	Release     string   // the package release (pkgrel) for a REPUBLISH; "" keeps nFPM's own naming (no suffix for deb, -1 for rpm/archlinux)
-	Arch        string   // GOARCH name (amd64/arm64)
-	Variant     string   // the variant name ("" = the one keyed by the packaging name)
-	Formats     []string // the nFPM formats to build
-	Out         string   // the output dir
-	SigningKey  string   // deb/rpm GPG key file (passphrase via NFPM_PASSPHRASE)
-	MSIXPFX     string   // msix PFX cert file (passphrase via NFPM_MSIX_PASSPHRASE)
-	MSIXLogo    string   // msix logo file (required by the msix packager)
+	Binary      string              // the charly binary to package
+	Description string              // the packaging node's description (D-CANDY-11)
+	Packages    map[string][]string // the OS packages the plugins the variant names need, by nFPM format (D-CANDY-6)
+	Version     string              // the CalVer
+	Maintainer  string              // who publishes the packages, as `Name <address>`
+	Homepage    string              // the page of the packages; "" names none
+	License     string              // the SPDX identifier of the license (LicenseOf)
+	Release     string              // the package release (pkgrel) for a REPUBLISH; "" keeps nFPM's own naming (no suffix for deb, -1 for rpm/archlinux)
+	Arch        string              // GOARCH name (amd64/arm64)
+	Variant     string              // the variant name ("" = the one keyed by the packaging name)
+	Formats     []string            // the nFPM formats to build
+	Out         string              // the output dir
+	SigningKey  string              // deb/rpm GPG key file (passphrase via NFPM_PASSPHRASE)
+	MSIXPFX     string              // msix PFX cert file (passphrase via NFPM_MSIX_PASSPHRASE)
+	MSIXLogo    string              // msix logo file (required by the msix packager)
 }
 
 // BuildInfo constructs the nfpm.Info for one (format, variant) from the packaging
@@ -50,7 +50,7 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 	}
 	// Depends = what core itself needs in this package format (`depend`) ∪ the OS packages of
 	// the plugins the variant names (D-CANDY-6), never a transcribed list.
-	depends := unionNames(pkg.Depend[deploykit.PackageFormatForNFPM(format)], opts.Package)
+	depends := unionNames(pkg.Depend[deploykit.PackageFormatForNFPM(format)], opts.Packages[format])
 	arch := ArchMap(format, opts.Arch)
 
 	// The variant family (`charly`, `charly-full`, `charly-minimal`, …) is a set of

@@ -1,0 +1,317 @@
+package generatepackages
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/opencharly/sdk/plugintest"
+	"github.com/opencharly/spec/callerror"
+	pb "github.com/opencharly/spec/proto"
+	"github.com/opencharly/spec/spec"
+)
+
+// storeNodes is an answer of the `node` store: the packaging node, two plugins imported under
+// their words, and the four os nodes a package format resolves against (D-PROTO-21).
+const storeNodes = `{
+  "charly-packaging": {"identity": "charly-packaging", "kind": "candy", "body": {"description": "d", "packaging": {"name": "charly", "format": ["deb", "rpm", "pac"], "variant": {"charly": {"depend": ["doctor", "secret"]}}}}, "reference": {}, "file": {}},
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"], "os_override": {"fedora": {"package": ["gnupg2"]}, "debian": {"package": ["gnupg", "pinentry-curses"]}}}, "reference": {}, "file": {}},
+  "doctor.plugin-doctor": {"identity": "plugin-doctor", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-doctor", "provide": {"subcommand": {"doctor": {}}}}, "reference": {}, "file": {}},
+  "debian.debian-13": {"identity": "debian-13", "kind": "os", "body": {"description": "d", "family": "debian", "package_manager": "apt", "init": {}}, "reference": {}, "file": {}},
+  "ubuntu.ubuntu-26-04": {"identity": "ubuntu-26-04", "kind": "os", "body": {"description": "d", "family": "ubuntu", "inherit": ["debian"], "package_manager": "apt", "init": {}}, "reference": {}, "file": {}},
+  "fedora.fedora-43": {"identity": "fedora-43", "kind": "os", "body": {"description": "d", "family": "fedora", "package_manager": "dnf", "init": {}}, "reference": {}, "file": {}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch", "package_manager": "pacman", "init": {}}, "reference": {}, "file": {}}
+}`
+
+// nodeSet decodes a #NodeSet answer.
+func nodeSet(t *testing.T, raw string) spec.NodeSet {
+	t.Helper()
+	var nodes spec.NodeSet
+	if err := json.Unmarshal([]byte(raw), &nodes); err != nil {
+		t.Fatalf("decode the node store answer: %v", err)
+	}
+	return nodes
+}
+
+// withoutNodes deletes the named entries from the node store answer.
+func withoutNodes(t *testing.T, raw string, names ...string) spec.NodeSet {
+	t.Helper()
+	nodes := nodeSet(t, raw)
+	for _, name := range names {
+		delete(nodes, name)
+	}
+	return nodes
+}
+
+// testPackaging is the packaging node's packaging block with two plugin-naming variants.
+func testPackaging() *spec.Packaging {
+	return &spec.Packaging{
+		Name:   "charly",
+		Format: []string{"deb", "rpm", "pac"},
+		Variant: map[string]*spec.PackagingVariant{
+			"charly":  {Depend: []string{"doctor", "secret"}},
+			"shipped": {Plugin: []string{"secret"}},
+		},
+	}
+}
+
+// Each package format resolves its plugins' packages against its own os node (D-CANDY-6): the
+// debian node for deb, the fedora node for rpm, the arch node for pac, the first os_override key
+// that names the node standing in the list's place.
+func TestTheOsNodeFollowsTheFormat(t *testing.T) {
+	pkg := testPackaging()
+	got, err := resolveVariantPackages("charly", pkg.Variant["charly"], []string{"deb", "rpm", "archlinux"}, nodeSet(t, storeNodes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"deb":       {"gnupg", "pinentry-curses"},
+		"rpm":       {"gnupg2"},
+		"archlinux": {"gnupg"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("packages = %v, want %v", got, want)
+	}
+}
+
+// A variant's `plugin` list is read like its `depend` list (D-CANDY-6): both name plugins by word.
+func TestThePluginListIsRead(t *testing.T) {
+	pkg := testPackaging()
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"deb", "archlinux"}, nodeSet(t, storeNodes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{"deb": {"gnupg", "pinentry-curses"}, "archlinux": {"gnupg"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("packages = %v, want %v", got, want)
+	}
+}
+
+// An os node that inherits the debian node's vocabulary resolves the debian override through the
+// inherited word, with no debian node of its own in the load (D-SRC-2):
+// `pac -> arch, rpm -> fedora, deb -> debian (else ubuntu)`.
+func TestDebFallsBackToUbuntuAndInheritsDebian(t *testing.T) {
+	pkg := testPackaging()
+	nodes := withoutNodes(t, storeNodes, "debian.debian-13", "fedora.fedora-43", "arch.arch")
+	got, err := resolveVariantPackages("charly", pkg.Variant["charly"], []string{"deb"}, nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gnupg", "pinentry-curses"}; !reflect.DeepEqual(got["deb"], want) {
+		t.Errorf("deb packages = %v, want %v", got["deb"], want)
+	}
+}
+
+// A format whose os node the load does not hold is an error naming the format; nothing is built on
+// a guess.
+func TestAMissingOsNodeNamesTheFormat(t *testing.T) {
+	pkg := testPackaging()
+	_, err := resolveVariantPackages("charly", pkg.Variant["charly"], []string{"rpm"}, withoutNodes(t, storeNodes, "debian.debian-13", "ubuntu.ubuntu-26-04", "fedora.fedora-43", "arch.arch"))
+	if err == nil || !strings.Contains(err.Error(), "rpm") || !strings.Contains(err.Error(), "fedora") {
+		t.Errorf("err = %v, want one naming the format rpm and the fedora os node", err)
+	}
+}
+
+// A plugin the project's node store does not hold is an error naming it: no package goes out
+// without its plugins' packages.
+func TestAMissingPluginIsNamed(t *testing.T) {
+	v := &spec.PackagingVariant{Depend: []string{"doctor", "absent"}}
+	_, err := resolveVariantPackages("charly", v, []string{"deb"}, nodeSet(t, storeNodes))
+	if err == nil || !strings.Contains(err.Error(), "absent") {
+		t.Errorf("err = %v, want one naming the absent plugin", err)
+	}
+}
+
+// A manager package is no OS package (D-CANDY-6): the plugin's `package:` names OS packages only.
+func TestAManagerPackageIsRefused(t *testing.T) {
+	raw := `{"secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["pip:requests"]}}, "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}}`
+	pkg := testPackaging()
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"archlinux"}, nodeSet(t, raw))
+	if err == nil || !strings.Contains(err.Error(), "pip:requests") {
+		t.Errorf("err = %v, want one naming the manager package", err)
+	}
+}
+
+// msix takes no OS packages, so it resolves no os node (D-CANDY-6).
+func TestMsixNeedsNoOsNode(t *testing.T) {
+	pkg := testPackaging()
+	got, err := resolveVariantPackages("charly", pkg.Variant["charly"], []string{"msix"}, withoutNodes(t, storeNodes, "debian.debian-13", "ubuntu.ubuntu-26-04", "fedora.fedora-43", "arch.arch"))
+	if err != nil || len(got) != 0 {
+		t.Errorf("packages = %v, err = %v, want none and no error", got, err)
+	}
+}
+
+// storeCore answers the `node` store with storeNodes and refuses every other row.
+type storeCore struct {
+	pb.UnimplementedCharlyServer
+}
+
+func (storeCore) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, error) {
+	if string(in.GetGet()) != `{"node":{"kind":["candy","os"]}}` {
+		return nil, callerror.Errorf("denied", "%s", in.GetGet())
+	}
+	return &pb.GetOutput{Get: []byte(`{"node":` + storeNodes + `}`)}, nil
+}
+
+// call runs `charly release-package` through the plugin's own process, as core starts it, with host
+// answering its store reads; it returns the exit status and the combined output.
+func call(t *testing.T, host pb.CharlyServer, directory, config string) (int, string) {
+	t.Helper()
+	stream, err := plugintest.Start(t, "./cmd/serve", host).Run(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("a", 32)
+	header := `{"call_id":"` + id + `","key":"subcommand:release_package","project":"sha256:` + strings.Repeat("b", 64) + `","deadline":"1m"}`
+	input := `{"directory":"` + directory + `","format":"text","config":` + config + `}`
+	if err := stream.Send(&pb.TerminalFrame{HeaderJson: []byte(header), CallId: id, InputJson: []byte(input)}); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	for {
+		frame, err := stream.Recv()
+		if err == io.EOF {
+			t.Fatal("the run ended with no exit status")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		var arm struct {
+			Chunk *struct{ Data string }
+			Exit  *struct {
+				ExitStatus int `json:"exit_status"`
+			}
+		}
+		if err := json.Unmarshal(frame.GetStreamJson(), &arm); err != nil {
+			t.Fatal(err)
+		}
+		if arm.Chunk != nil {
+			data, err := base64.StdEncoding.DecodeString(arm.Chunk.Data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out.Write(data)
+		}
+		if arm.Exit != nil {
+			return arm.Exit.ExitStatus, out.String()
+		}
+	}
+}
+
+// TestReleasePackageReadsTheNodeStore drives the command through cmd/serve with a host answering
+// the `node` store: the deb package depends on the debian node's packages, the Arch package on the
+// arch node's (D-CANDY-6, D-PROTO-21).
+func TestReleasePackageReadsTheNodeStore(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), []byte("fixture-packaging:\n    description: d\n    packaging:\n        name: charly\n        format: [deb, pac]\n        depend:\n            deb: [podman]\n            pac: [podman]\n        variant:\n            charly: {depend: [doctor, secret]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeFakeBinary(t, dir)
+	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte(ownLicense(t)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "dist")
+	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","formats":["deb","archlinux"],"out":"dist"}`
+	status, said := call(t, storeCore{}, dir, config)
+	if status != 0 {
+		t.Fatalf("exit %d: %s", status, said)
+	}
+	control := readDebControl(t, filepath.Join(out, "charly_2026.225.1200_amd64.deb"))
+	for _, want := range []string{"podman", "gnupg", "pinentry-curses"} {
+		if !strings.Contains(control, want) {
+			t.Errorf("deb control missing %q:\n%s", want, control)
+		}
+	}
+	info, _, _ := readPkg(t, filepath.Join(out, "charly-2026.225.1200-1-x86_64.pkg.tar.zst"))
+	for _, want := range []string{"depend = podman", "depend = gnupg"} {
+		if !strings.Contains(info, want) {
+			t.Errorf(".PKGINFO missing %q:\n%s", want, info)
+		}
+	}
+	if strings.Contains(info, "gnupg2") || strings.Contains(info, "pinentry-curses") {
+		t.Errorf("the Arch package carries another os node's packages:\n%s", info)
+	}
+}
+
+// A variant naming a plugin the project's node store does not hold fails naming it and writes no
+// output directory.
+func TestReleasePackageRefusesAPluginTheStoreDoesNotHold(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), []byte("fixture-packaging:\n    packaging:\n        name: charly\n        format: [deb]\n        variant:\n            charly: {plugin: [absent]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte(ownLicense(t)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","formats":["deb"],"out":"dist"}`
+	status, said := call(t, storeCore{}, dir, config)
+	if status == 0 || !strings.Contains(said, "absent") {
+		t.Errorf("exit %d, output %q: want a failure naming the absent plugin", status, said)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "dist")); err == nil {
+		t.Error("the refused build wrote its output directory")
+	}
+}
+
+// readDebControl returns the control file of a .deb (D-CANDY-6 depends are in it).
+func readDebControl(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rest, ok := bytes.CutPrefix(data, []byte("!<arch>\n"))
+	if !ok {
+		t.Fatalf("%s is no ar archive", path)
+	}
+	for len(rest) >= 60 {
+		name := strings.TrimSuffix(strings.TrimSpace(string(rest[0:16])), "/")
+		size, err := strconv.Atoi(strings.TrimSpace(string(rest[48:58])))
+		if err != nil {
+			t.Fatalf("ar header size %q: %v", string(rest[48:58]), err)
+		}
+		body := rest[60 : 60+size]
+		rest = rest[60+size:]
+		if size%2 == 1 && len(rest) > 0 {
+			rest = rest[1:]
+		}
+		if name != "control.tar.gz" {
+			continue
+		}
+		zr, err := gzip.NewReader(bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = zr.Close() }()
+		tr := tar.NewReader(zr)
+		for {
+			hdr, err := tr.Next()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if hdr.Name != "./control" && hdr.Name != "control" {
+				continue
+			}
+			var buf bytes.Buffer
+			if _, err := io.Copy(&buf, tr); err != nil {
+				t.Fatal(err)
+			}
+			return buf.String()
+		}
+	}
+	t.Fatalf("%s carries no control.tar.gz", path)
+	return ""
+}

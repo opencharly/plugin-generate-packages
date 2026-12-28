@@ -27,12 +27,27 @@ func ResolveVariant(pkg *spec.Packaging, format, variant string) (name string, v
 	if tag := deploykit.PackageFormatForNFPM(format); tag == "" || !slices.Contains(pkg.Format, tag) {
 		return "", nil, fmt.Errorf("packaging.format declares no package format for %q", format)
 	}
+	variant, v, err = Variant(pkg, variant)
+	if err != nil {
+		return "", nil, err
+	}
+	return pkg.VariantPackageName(variant), v, nil
+}
+
+// Variant returns the variant key and its entry: "" names the one keyed by the packaging name.
+func Variant(pkg *spec.Packaging, variant string) (string, *spec.PackagingVariant, error) {
+	if pkg == nil {
+		return "", nil, fmt.Errorf("no packaging section")
+	}
+	if pkg.Name == "" {
+		return "", nil, fmt.Errorf("packaging.name is empty")
+	}
 	if variant == "" {
 		variant = pkg.Name
 	}
-	v = pkg.Variant[variant]
+	v := pkg.Variant[variant]
 	if v == nil {
 		return "", nil, fmt.Errorf("packaging.variant has no %q entry", variant)
 	}
-	return pkg.VariantPackageName(variant), v, nil
+	return variant, v, nil
 }

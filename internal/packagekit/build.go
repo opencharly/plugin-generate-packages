@@ -18,9 +18,9 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// declaredFormats returns the nFPM formats the packaging node's `format` list
+// DeclaredFormats returns the nFPM formats the packaging node's `format` list
 // names, in nfpm.Enumerate order.
-func declaredFormats(pkg *spec.Packaging) []string {
+func DeclaredFormats(pkg *spec.Packaging) []string {
 	var out []string
 	for _, f := range nfpm.Enumerate() {
 		if tag := deploykit.PackageFormatForNFPM(f); tag != "" && slices.Contains(pkg.Format, tag) {
@@ -34,7 +34,7 @@ func declaredFormats(pkg *spec.Packaging) []string {
 // written package file paths. Formats defaults to those the packaging node declares.
 func Build(pkg *spec.Packaging, opts BuildOptions) ([]string, error) {
 	if len(opts.Formats) == 0 {
-		opts.Formats = declaredFormats(pkg)
+		opts.Formats = DeclaredFormats(pkg)
 	}
 	if err := os.MkdirAll(opts.Out, 0o755); err != nil {
 		return nil, fmt.Errorf("create out dir: %w", err)

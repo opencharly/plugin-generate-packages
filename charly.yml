@@ -7,6 +7,8 @@ plugin-generate-packages:
     module: github.com/opencharly/plugin-generate-packages
     provide:
         subcommand: {release_package: {}}
+    need:
+        host: {node: {}}
     step:
         - check: the release-package command names the options it takes
           command: charly release-package --help

@@ -48,9 +48,15 @@ charly release-package \
 - **`--formats`** lists the nFPM formats to build; without it the formats are those
   the node's `format` list declares.
 - **Depends** of a package is core's own `depend` for the format plus the OS
-  packages of the plugins the variant names. Until core answers the store
-  `plugin_package`, a variant that names plugins is refused by name rather than
-  guessed.
+  packages of the plugins the variant names (DESIGN D-CANDY-6). For a variant that
+  names plugins the command reads core's `node` store (D-PROTO-21): each named
+  plugin is a plugin candy the project imports under its word (`module:` and
+  `provide:`), and each format resolves against its os node — the arch node for
+  pac, the fedora node for rpm, the debian node for deb and the ubuntu node when
+  the load holds no debian node — the first of the node's `os_override:` keys
+  (the node's own name, its family, the words it inherits) standing in the
+  place of the plugin's own `package:`. A missing plugin or os node is an
+  error naming it.
 
 ## The `packaging` node
 
@@ -84,8 +90,10 @@ go test -count=1 ./...
 
 `TestGeneratePackagesE2E` drives `releasePackage` in-process and builds real deb,
 rpm and Arch packages of the `testdata/charly.yml` fixture, reading the Arch
-package back; `TestTheRepositorySaysWhatThePluginDescribes` starts `cmd/serve`
-through `plugintest`.
+package back; `TestReleasePackageReadsTheNodeStore` runs the command through
+`cmd/serve` with a host answering the `node` store, and reads the deb control and
+the Arch `.PKGINFO` back; `TestTheRepositorySaysWhatThePluginDescribes` starts
+`cmd/serve` through `plugintest`.
 
 ## Layout
 

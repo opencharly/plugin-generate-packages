@@ -84,7 +84,7 @@ func TestBuildInfoDependsOnThePluginsPackages(t *testing.T) {
 	pkg.Depend = map[string][]string{"deb": {"podman", "gnupg"}, "rpm": {"podman"}}
 	for format, want := range map[string][]string{"deb": {"podman", "gnupg", "pinentry"}, "rpm": {"podman", "gnupg", "pinentry"}} {
 		info, release, err := BuildInfo(pkg, format, BuildOptions{
-			Binary: fixtureBinary(t), Package: []string{"gnupg", "pinentry"}, Version: "2026.225.1200", Arch: "amd64",
+			Binary: fixtureBinary(t), Packages: map[string][]string{"deb": {"gnupg", "pinentry"}, "rpm": {"gnupg", "pinentry"}}, Version: "2026.225.1200", Arch: "amd64",
 		})
 		t.Cleanup(release)
 		if err != nil {
