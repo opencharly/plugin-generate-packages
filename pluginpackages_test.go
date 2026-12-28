@@ -151,6 +151,82 @@ func TestMsixNeedsNoOsNode(t *testing.T) {
 	}
 }
 
+// Two os nodes with one own name are an ambiguity, not a pick: the format fails naming both,
+// and nothing is built on a guess.
+func TestTwoOsNodesWithANameAreRefused(t *testing.T) {
+	raw := `{
+  "a.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "one"}},
+  "b.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "two"}},
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"]}}
+}`
+	pkg := testPackaging()
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"archlinux"}, nodeSet(t, raw))
+	if err == nil || !strings.Contains(err.Error(), "2 os nodes named arch") {
+		t.Errorf("err = %v, want one naming both nodes of the arch name", err)
+	}
+}
+
+// Two os nodes of one family are an ambiguity too: the format fails naming them.
+func TestTwoOsNodesOfAFamilyAreRefused(t *testing.T) {
+	raw := `{
+  "fedora-43.fedora-43": {"identity": "fedora-43", "kind": "os", "body": {"description": "d", "family": "fedora"}},
+  "fedora-44.fedora-44": {"identity": "fedora-44", "kind": "os", "body": {"description": "d", "family": "fedora"}},
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"]}}
+}`
+	pkg := testPackaging()
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"rpm"}, nodeSet(t, raw))
+	if err == nil || !strings.Contains(err.Error(), "family fedora") || !strings.Contains(err.Error(), "fedora-43") || !strings.Contains(err.Error(), "fedora-44") {
+		t.Errorf("err = %v, want one naming the family and both nodes", err)
+	}
+}
+
+// A package format with no os node named for it is refused by name (D-CANDY-6): no pick is
+// invented for a format nobody named.
+func TestAFormatWithNoOsNodeNamedIsRefused(t *testing.T) {
+	if _, err := targetOS(nil, "apk"); err == nil || !strings.Contains(err.Error(), "apk") {
+		t.Errorf("err = %v, want one naming the format apk", err)
+	}
+}
+
+// Only a plugin candy — one with `module:` — is a plugin by its provided words: a box or candy
+// that provides an endpoint is not one (D-PLUG-1, D-PROTO-21).
+func TestANonPluginCandyIsNoPlugin(t *testing.T) {
+	raw := `{
+  "web": {"identity": "web", "kind": "candy", "body": {"description": "d", "provide": {"endpoint": {"web": {}}}, "package": ["nginx"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	plugins, _, err := readNodes(nodeSet(t, raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := plugins["web"]; ok {
+		t.Errorf("a non-plugin candy was indexed as the plugin web: %v", plugins)
+	}
+	v := &spec.PackagingVariant{Depend: []string{"web"}}
+	if _, err := resolveVariantPackages("x", v, []string{"archlinux"}, nodeSet(t, raw)); err == nil || !strings.Contains(err.Error(), "web") {
+		t.Errorf("err = %v, want one naming web as missing", err)
+	}
+}
+
+// The keys follow an os node's inherited word to the os node of that name and add what that node
+// declares — its family and its own inherited words — in order (D-SRC-2): an override keyed by
+// that node's inherited word applies.
+func TestAnInheritedWordAddsTheNamedOsNodesKeys(t *testing.T) {
+	raw := `{
+  "fedora-43.fedora-43": {"identity": "fedora-43", "kind": "os", "body": {"description": "d", "family": "fedora", "inherit": ["rhel"]}},
+  "rhel.rhel": {"identity": "rhel", "kind": "os", "body": {"description": "d", "family": "rhelbase", "inherit": ["centos"]}},
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"], "os_override": {"centos": {"package": ["gnupg-centos"]}}}}
+}`
+	pkg := testPackaging()
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"rpm"}, nodeSet(t, raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gnupg-centos"}; !reflect.DeepEqual(got["rpm"], want) {
+		t.Errorf("rpm packages = %v, want %v from the key the inherited rhel node's own inherit adds", got["rpm"], want)
+	}
+}
+
 // storeCore answers the `node` store with storeNodes and refuses every other row.
 type storeCore struct {
 	pb.UnimplementedCharlyServer

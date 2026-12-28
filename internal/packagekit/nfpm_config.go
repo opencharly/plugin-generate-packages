@@ -2,8 +2,7 @@ package packagekit
 
 // nfpm_config.go — build nfpm.Info structs (struct-direct, no yaml round-trip)
 // from the packaging section + the build inputs. Contents = the binary at
-// /usr/bin/charly, which carries every built-in plugin (D-PLUG-11) + the generated
-// system configuration at /etc/charly/charly.yml when the build is handed one.
+// /usr/bin/charly alone; the binary carries the built-in plugins (D-PLUG-11).
 
 import (
 	"fmt"
