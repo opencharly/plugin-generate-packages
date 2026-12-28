@@ -59,6 +59,8 @@ func argsOf(t *testing.T, flags []string) params.ReleasePackageArgument {
 			a.Variant = spec.Text(value)
 		case "--format":
 			a.Format = append(a.Format, spec.Text(value))
+		case "--os":
+			a.Os = spec.Text(value)
 		case "--out":
 			a.Out = spec.Text(value)
 		case "--signing-key":

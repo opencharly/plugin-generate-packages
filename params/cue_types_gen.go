@@ -54,6 +54,10 @@ type ReleasePackageArgument struct {
 	// packaging node's format list, whose tags are `deb`, `rpm` and `pac`).
 	Format []spec.Text `yaml:"format,omitempty" json:"format,omitempty"`
 
+	// The os node or family the plugins a variant names resolve their OS packages against (its
+	// `os_override:` keys); required when a variant names plugins.
+	Os spec.Text `yaml:"os,omitempty" json:"os,omitempty"`
+
 	// The directory the packages are written to.
 	Out spec.Text `yaml:"out,omitempty" json:"out"`
 

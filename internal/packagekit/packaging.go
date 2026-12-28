@@ -10,6 +10,7 @@ package packagekit
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/opencharly/spec/spec"
 	"go.yaml.in/yaml/v4"
@@ -32,9 +33,11 @@ func LoadPackaging(path string) (*PackagingNode, error) {
 	return ParsePackaging(data)
 }
 
-// ParsePackaging reads the packaging node from charly.yml bytes: the top-level
-// node whose body declares `packaging` (D-CANDY-11), with its `description`
-// beside it (D-VAL-23). Any other top-level key is skipped, a scalar among them.
+// ParsePackaging reads the packaging node from charly.yml bytes (D-CANDY-11): the one top-level
+// node whose body declares `packaging`, with its `description` beside the block (D-KIND-3,
+// D-VAL-23: a node that declares `packaging` declares nothing else but its `description`). A
+// second node declaring `packaging`, a packaging node without its description, or a field beside
+// them is refused.
 func ParsePackaging(data []byte) (*PackagingNode, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
@@ -47,11 +50,15 @@ func ParsePackaging(data []byte) (*PackagingNode, error) {
 	if root.Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("no packaging: section in charly.yml")
 	}
+	var declared []string
+	var found *PackagingNode
 	for i := 0; i+1 < len(root.Content); i += 2 {
+		name := root.Content[i].Value
 		val := root.Content[i+1]
-		if val.Kind != yaml.MappingNode {
+		if val.Kind != yaml.MappingNode || !mappingHas(val, "packaging") {
 			continue
 		}
+		declared = append(declared, name)
 		var node struct {
 			Description string          `yaml:"description"`
 			Packaging   *spec.Packaging `yaml:"packaging"`
@@ -59,9 +66,36 @@ func ParsePackaging(data []byte) (*PackagingNode, error) {
 		if err := val.Decode(&node); err != nil {
 			return nil, fmt.Errorf("parse charly.yml: %w", err)
 		}
-		if node.Packaging != nil {
-			return &PackagingNode{Description: node.Description, Packaging: node.Packaging}, nil
+		for j := 0; j+1 < len(val.Content); j += 2 {
+			switch val.Content[j].Value {
+			case "description", "packaging":
+			default:
+				return nil, fmt.Errorf("node %s: a node that declares `packaging` declares nothing else but its `description` (D-VAL-23), and it carries %q", name, val.Content[j].Value)
+			}
+		}
+		if strings.TrimSpace(node.Description) == "" {
+			return nil, fmt.Errorf("node %s: a packaging node declares its `description` (D-KIND-3)", name)
+		}
+		if node.Packaging == nil {
+			return nil, fmt.Errorf("node %s: `packaging` is empty", name)
+		}
+		found = &PackagingNode{Description: node.Description, Packaging: node.Packaging}
+	}
+	if len(declared) == 0 {
+		return nil, fmt.Errorf("no packaging: section in charly.yml")
+	}
+	if len(declared) > 1 {
+		return nil, fmt.Errorf("no other node declares `packaging` (D-CANDY-11): %s", strings.Join(declared, ", "))
+	}
+	return found, nil
+}
+
+// mappingHas reports whether the mapping node n has a key with this name.
+func mappingHas(n *yaml.Node, key string) bool {
+	for j := 0; j+1 < len(n.Content); j += 2 {
+		if n.Content[j].Value == key {
+			return true
 		}
 	}
-	return nil, fmt.Errorf("no packaging: section in charly.yml")
+	return false
 }

@@ -40,7 +40,7 @@ func releasePackage(ctx context.Context, c sdk.Command, a params.ReleasePackageA
 	if len(formats) == 0 {
 		formats = packagekit.DeclaredFormats(pkg)
 	}
-	packages, err := pluginPackages(ctx, pkg, string(a.Variant), formats)
+	packages, err := pluginPackages(ctx, pkg, string(a.Variant), string(a.Os), formats)
 	if err != nil {
 		return fmt.Errorf("%s: %w", typed, err)
 	}

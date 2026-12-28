@@ -61,6 +61,20 @@ func TestParsePackagingRefusesEmptyAndNonMapping(t *testing.T) {
 	}
 }
 
+// A packaging node declares its description (D-KIND-3) and nothing else but it (D-VAL-23), and no
+// other node declares `packaging` (D-CANDY-11): each departure is refused by name.
+func TestParsePackagingRefusesANonConformingNode(t *testing.T) {
+	for name, c := range map[string]struct{ doc, want string }{
+		"no description": {"charly-packaging:\n    packaging:\n        name: charly\n        format: [deb]\n", "description"},
+		"extra field":    {"charly-packaging:\n    description: d\n    packaging:\n        name: charly\n        format: [deb]\n    var: {A: b}\n", "var"},
+		"second node":    {"charly-packaging:\n    description: d\n    packaging:\n        name: charly\n        format: [deb]\nother-packaging:\n    description: e\n    packaging:\n        name: x\n        format: [deb]\n", "other-packaging"},
+	} {
+		if _, err := ParsePackaging([]byte(c.doc)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want one naming %q", name, err, c.want)
+		}
+	}
+}
+
 func TestParsePackagingMissing(t *testing.T) {
 	_, err := ParsePackaging([]byte("some-node:\n    description: no packaging here\n"))
 	if err == nil {

@@ -15,13 +15,10 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// formatOS names the os node each package format resolves the plugins' packages against:
-// `arch` for pac, `fedora` for rpm, `debian` for deb and ubuntu when the load holds no debian node.
-var formatOS = map[string][]string{
-	"pac": {"arch"},
-	"rpm": {"fedora"},
-	"deb": {"debian", "ubuntu"},
-}
+// wordClasses are the `provide:` role classes whose entries a plugin serves as words (D-PLUG-1):
+// a kind, a driver, a verb, a subcommand and a capability type. An api is not a word (D-LAW-10),
+// and the other classes name things a project declares.
+var wordClasses = map[string]bool{"kind": true, "driver": true, "verb": true, "subcommand": true, "type": true}
 
 // namedPlugins are the plugins a variant names, each once, in the order the variant lists them.
 func namedPlugins(v *spec.PackagingVariant) []string {
@@ -38,10 +35,9 @@ func namedPlugins(v *spec.PackagingVariant) []string {
 	return out
 }
 
-// candyNode is the part of a candy's node body a plugin's OS packages are read from (D-CANDY-6).
+// candyNode is the part of a plugin candy's node body its OS packages are read from (D-CANDY-6).
 type candyNode struct {
 	Module     string                     `json:"module"`
-	Provide    map[string]any             `json:"provide"`
 	Package    []spec.PackageEntry        `json:"package"`
 	OsOverride map[string]candyOSOverride `json:"os_override"`
 }
@@ -52,6 +48,13 @@ type candyOSOverride struct {
 	Package *[]spec.PackageEntry `json:"package"`
 }
 
+// pluginCandy is a plugin candy in the node store: the repository and rev of its project, and its
+// body (D-PROTO-21, D-PLUG-6).
+type pluginCandy struct {
+	repo, rev string
+	body      candyNode
+}
+
 // osNode is the part of an os node body the os_override keys are read from (D-SRC-2).
 type osNode struct {
 	Identity string   `json:"-"`
@@ -60,12 +63,12 @@ type osNode struct {
 }
 
 // pluginPackages returns the OS packages the plugins a variant names need, by nFPM format
-// (D-CANDY-6). A variant that names no plugin reads no store. Otherwise the answer is read from
-// core's `node` store (D-PROTO-21): every plugin is the candy node whose body carries `module:` and
-// `provide:`, named by each word its `provide:` lists, and every os node is kind `os`. Each
-// plugin's `package:` is resolved against the os node of the format (formatOS), the first of its
-// `os_override:` keys that names the node standing in the list's place (D-SRC-2).
-func pluginPackages(ctx context.Context, pkg *spec.Packaging, variant string, formats []string) (map[string][]string, error) {
+// (D-CANDY-6). A variant that names no plugin reads no store. Otherwise each named word is resolved
+// through the call project's plugin closure (D-PLUG-8) to its plugin's repository and rev, the
+// closure core resolved (D-PLUG-6, `Closure`); the plugin's candy node is read from the `node`
+// store (D-PROTO-21) and its `package:` list resolved against the os node `osName` names (--os,
+// D-SRC-2), the first of its `os_override:` keys that names the node standing in the list's place.
+func pluginPackages(ctx context.Context, pkg *spec.Packaging, variant, osName string, formats []string) (map[string][]string, error) {
 	name, v, err := packagekit.Variant(pkg, variant)
 	if err != nil {
 		return nil, err
@@ -80,6 +83,10 @@ func pluginPackages(ctx context.Context, pkg *spec.Packaging, variant string, fo
 	if err != nil {
 		return nil, callerror.Errorf("unavailable", "%s", err)
 	}
+	closure, err := core.Closure(ctx)
+	if err != nil {
+		return nil, err
+	}
 	value, err := core.Get(ctx, spec.StoreKeyWire{Node: &spec.NodeKey{Kind: []spec.Word{"candy", "os"}}})
 	if err != nil {
 		return nil, err
@@ -87,57 +94,126 @@ func pluginPackages(ctx context.Context, pkg *spec.Packaging, variant string, fo
 	if value.Node == nil {
 		return nil, callerror.Errorf("invalid", "the answer of core: #StoreValue: it has no `node`, which was asked for")
 	}
-	return resolveVariantPackages(name, v, formats, *value.Node)
+	return resolveVariantPackages(name, v, osName, formats, closure.Plugin, *value.Node)
 }
 
 // resolveVariantPackages returns the OS packages the plugins a variant names need, by nFPM format,
-// from the node store's answer (D-PROTO-21).
-func resolveVariantPackages(name string, v *spec.PackagingVariant, formats []string, nodes spec.NodeSet) (map[string][]string, error) {
+// from the plugin closure core resolved and the node store's answer (D-PLUG-6, D-PROTO-21).
+func resolveVariantPackages(name string, v *spec.PackagingVariant, osName string, formats []string, closure []spec.ClosurePlugin, nodes spec.NodeSet) (map[string][]string, error) {
 	named := namedPlugins(v)
-	plugins, osNodes, err := readNodes(nodes)
+	candies, osNodes, err := readNodes(nodes)
 	if err != nil {
 		return nil, err
 	}
-	var missing []string
+	plugins := map[string]candyNode{}
 	for _, word := range named {
-		if _, ok := plugins[word]; !ok {
-			missing = append(missing, word)
+		plugin, ok, err := closurePluginOf(closure, word)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, fmt.Errorf("variant %s names the plugin %s, which the project's plugin closure does not serve (D-PLUG-8)", name, word)
+		}
+		body, err := pluginCandyOf(candies, plugin)
+		if err != nil {
+			return nil, err
+		}
+		plugins[word] = body
+	}
+	var needs []string
+	for _, format := range formats {
+		if deploykit.PackageFormatForNFPM(format) != "" {
+			needs = append(needs, format)
 		}
 	}
-	if len(missing) > 0 {
-		return nil, fmt.Errorf("variant %s names the plugin %s, which the project's node store does not import: import the plugin's project (D-PROTO-21)", name, strings.Join(missing, ", "))
+	if len(needs) == 0 {
+		return map[string][]string{}, nil // a format with no package-format tag declares no plugin packages (D-CANDY-6)
+	}
+	if osName == "" {
+		return nil, fmt.Errorf("variant %s names plugins: name the target os node or family with --os so their packages resolve against it", name)
+	}
+	target, err := targetOS(osNodes, osName)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := overrideKeys(target, osNodes)
+	if err != nil {
+		return nil, err
+	}
+	pkgs, err := resolvePluginPackages(named, plugins, keys)
+	if err != nil {
+		return nil, err
 	}
 	byFormat := map[string][]string{}
-	for _, format := range formats {
-		tag := deploykit.PackageFormatForNFPM(format)
-		if tag == "" {
-			continue // a format with no package-format tag declares no plugin packages (D-CANDY-6)
-		}
-		target, err := targetOS(osNodes, tag)
-		if err != nil {
-			return nil, fmt.Errorf("format %s: %w", format, err)
-		}
-		keys, err := overrideKeys(target, osNodes)
-		if err != nil {
-			return nil, fmt.Errorf("format %s: %w", format, err)
-		}
-		byFormat[format], err = resolvePluginPackages(named, plugins, keys)
-		if err != nil {
-			return nil, fmt.Errorf("format %s: %w", format, err)
-		}
+	for _, format := range needs {
+		byFormat[format] = pkgs
 	}
 	return byFormat, nil
 }
 
-// wordClasses are the `provide:` role classes whose entries a plugin serves as words (D-PLUG-1):
-// a kind, a driver, a verb, a subcommand and a capability type. An api is not a word (D-LAW-10),
-// and the other classes name things a project declares.
-var wordClasses = map[string]bool{"kind": true, "driver": true, "verb": true, "subcommand": true, "type": true}
+// closurePluginOf is the closure plugin that serves word (D-PLUG-8): its own word is the word, or
+// one of its role keys names it. Two plugins of the closure serving one word are an error.
+func closurePluginOf(closure []spec.ClosurePlugin, word string) (spec.ClosurePlugin, bool, error) {
+	var found []spec.ClosurePlugin
+	for _, p := range closure {
+		if servesWord(p, word) {
+			found = append(found, p)
+		}
+	}
+	if len(found) == 1 {
+		return found[0], true, nil
+	}
+	if len(found) > 1 {
+		repos := make([]string, 0, len(found))
+		for _, p := range found {
+			repos = append(repos, string(p.Repo))
+		}
+		slices.Sort(repos)
+		return spec.ClosurePlugin{}, false, fmt.Errorf("the project's plugin closure serves the word %s twice: %s", word, strings.Join(repos, ", "))
+	}
+	return spec.ClosurePlugin{}, false, nil
+}
 
-// readNodes splits the node store's answer: every plugin candy by each word of the role classes
-// its `provide:` lists, and every os node.
-func readNodes(nodes spec.NodeSet) (map[string]candyNode, []osNode, error) {
-	plugins := map[string]candyNode{}
+// servesWord reports whether a closure plugin serves word: its own word, or a word-role key.
+func servesWord(p spec.ClosurePlugin, word string) bool {
+	if string(p.Word) == word {
+		return true
+	}
+	for _, k := range p.Provide {
+		if role, name, ok := strings.Cut(string(k), ":"); ok && wordClasses[role] && name == word {
+			return true
+		}
+	}
+	return false
+}
+
+// pluginCandyOf is the candy node of the closure plugin: a plugin candy whose project repository is
+// the plugin's, at the plugin's rev when it names one.
+func pluginCandyOf(candies []pluginCandy, p spec.ClosurePlugin) (candyNode, error) {
+	var found []pluginCandy
+	for _, c := range candies {
+		if c.repo != string(p.Repo) {
+			continue
+		}
+		if p.Rev != "" && c.rev != string(p.Rev) {
+			continue
+		}
+		found = append(found, c)
+	}
+	switch len(found) {
+	case 0:
+		return candyNode{}, fmt.Errorf("the node store holds no candy of the plugin %s at rev %s: import its project (D-PROTO-21)", p.Repo, p.Rev)
+	case 1:
+		return found[0].body, nil
+	default:
+		return candyNode{}, fmt.Errorf("the node store holds %d plugin candies of %s at rev %s: the plugin's candy is ambiguous", len(found), p.Repo, p.Rev)
+	}
+}
+
+// readNodes splits the node store's answer: every plugin candy (a candy whose body carries
+// `module:`), with its project's repository and rev, and every os node.
+func readNodes(nodes spec.NodeSet) ([]pluginCandy, []osNode, error) {
+	var candies []pluginCandy
 	var osNodes []osNode
 	for _, name := range slices.Sorted(maps.Keys(nodes)) {
 		n := nodes[name]
@@ -150,18 +226,7 @@ func readNodes(nodes spec.NodeSet) (map[string]candyNode, []osNode, error) {
 			if body.Module == "" {
 				continue // a candy that is no plugin
 			}
-			for class, entries := range body.Provide {
-				if !wordClasses[class] {
-					continue
-				}
-				words, ok := entries.(map[string]any)
-				if !ok {
-					continue
-				}
-				for word := range words {
-					plugins[word] = body
-				}
-			}
+			candies = append(candies, pluginCandy{repo: string(n.Repo), rev: string(n.Rev), body: body})
 		case "os":
 			body, err := decodeNode[osNode](name, n.Body)
 			if err != nil {
@@ -171,7 +236,7 @@ func readNodes(nodes spec.NodeSet) (map[string]candyNode, []osNode, error) {
 			osNodes = append(osNodes, body)
 		}
 	}
-	return plugins, osNodes, nil
+	return candies, osNodes, nil
 }
 
 // decodeNode reads a node body into T.
@@ -187,38 +252,29 @@ func decodeNode[T any](name string, body spec.Opaque) (T, error) {
 	return out, nil
 }
 
-// targetOS is the os node a package format resolves the plugins' packages against: the node whose
-// own name is the format's, or whose family is; when several share the family the one whose own
-// name matches stands. An absent os node is an error naming the format (formatOS).
-func targetOS(osNodes []osNode, tag string) (osNode, error) {
-	names, ok := formatOS[tag]
-	if !ok {
-		return osNode{}, fmt.Errorf("no os node is named for package format %s", tag)
-	}
-	for _, want := range names {
-		var byName, byFamily []osNode
-		for _, n := range osNodes {
-			if n.Identity == want {
-				byName = append(byName, n)
-			}
-			if n.Family == want {
-				byFamily = append(byFamily, n)
-			}
+// targetOS is the os node the call names with --os: the node whose own name is the word, or whose
+// family is; two nodes of one name or family are an error, and so is none.
+func targetOS(osNodes []osNode, want string) (osNode, error) {
+	var byName, byFamily []osNode
+	for _, n := range osNodes {
+		if n.Identity == want {
+			byName = append(byName, n)
 		}
-		if len(byName) == 1 {
-			return byName[0], nil
-		}
-		if len(byName) == 0 && len(byFamily) == 1 {
-			return byFamily[0], nil
-		}
-		if len(byName) > 1 {
-			return osNode{}, fmt.Errorf("the load holds %d os nodes named %s: %s", len(byName), want, osNodeNames(byName))
-		}
-		if len(byFamily) > 1 {
-			return osNode{}, fmt.Errorf("the load holds %d os nodes of family %s: %s", len(byFamily), want, osNodeNames(byFamily))
+		if n.Family == want {
+			byFamily = append(byFamily, n)
 		}
 	}
-	return osNode{}, fmt.Errorf("the load holds no os node named %s: import it for the plugins' packages", strings.Join(names, " or "))
+	switch {
+	case len(byName) == 1:
+		return byName[0], nil
+	case len(byName) > 1:
+		return osNode{}, fmt.Errorf("the load holds %d os nodes named %s: %s", len(byName), want, osNodeNames(byName))
+	case len(byFamily) == 1:
+		return byFamily[0], nil
+	case len(byFamily) > 1:
+		return osNode{}, fmt.Errorf("the load holds %d os nodes of family %s: %s", len(byFamily), want, osNodeNames(byFamily))
+	}
+	return osNode{}, fmt.Errorf("the load holds no os node named %s, nor of family %s: import it or name another os node with --os", want, want)
 }
 
 // osNodeNames lists the nodes' own names for an error.

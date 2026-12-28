@@ -13,11 +13,12 @@ func TestTheRepositorySaysWhatThePluginDescribes(t *testing.T) {
 func TestTheSchemaTakesWhatTheCommandTakes(t *testing.T) {
 	plugintest.Schema(t, map[string]map[string]bool{
 		"#ReleasePackageArgument": {
-			`{"candy":"c","binary":"b","version":"v","maintainer":"m","license_file":"l","arch":"amd64","out":"o"}`:                                            true,
-			`{"candy":"c","binary":"b","version":"v","maintainer":"m","license_file":"l","arch":"amd64","out":"o","format":["deb","rpm"],"variant":"minimal"}`: true,
+			`{"candy":"c","binary":"b","version":"v","maintainer":"m","license_file":"l","arch":"amd64","out":"o"}`:                                                          true,
+			`{"candy":"c","binary":"b","version":"v","maintainer":"m","license_file":"l","arch":"amd64","out":"o","format":["deb","rpm"],"os":"debian","variant":"minimal"}`: true,
 			`{}`:            false,
 			`{"candy":"c"}`: false,
 			`{"candy":"c","binary":"b","version":"v","maintainer":"m","license_file":"l","arch":"amd64","out":"o","format":"deb"}`: false,
+			`{"candy":"c","binary":"b","version":"v","maintainer":"m","license_file":"l","arch":"amd64","out":"o","os":1}`:         false,
 			`{"candy":"c","binary":"b","version":"v","maintainer":"m","license_file":"l","arch":"amd64","out":"o","word":"x"}`:     false,
 		},
 	})

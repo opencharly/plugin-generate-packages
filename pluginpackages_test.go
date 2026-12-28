@@ -24,17 +24,43 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// storeNodes is an answer of the `node` store: the packaging node, two plugins imported under
-// their words, and the four os nodes a package format resolves against (D-PROTO-21).
+const (
+	secretRepo = "github.com/opencharly/plugin-secret"
+	secretRev  = "1111111111111111111111111111111111111111"
+	doctorRepo = "github.com/opencharly/plugin-doctor"
+	doctorRev  = "2222222222222222222222222222222222222222"
+)
+
+// storeNodes is an answer of the `node` store: two plugins' candy nodes, each with its project's
+// repository and rev (D-PROTO-21), and the four os nodes (D-SRC-2).
 const storeNodes = `{
-  "charly-packaging": {"identity": "charly-packaging", "kind": "candy", "body": {"description": "d", "packaging": {"name": "charly", "format": ["deb", "rpm", "pac"], "variant": {"charly": {"depend": ["doctor", "secret"]}}}}, "reference": {}, "file": {}},
-  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"], "os_override": {"fedora": {"package": ["gnupg2"]}, "debian": {"package": ["gnupg", "pinentry-curses"]}}}, "reference": {}, "file": {}},
-  "doctor.plugin-doctor": {"identity": "plugin-doctor", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-doctor", "provide": {"subcommand": {"doctor": {}}}}, "reference": {}, "file": {}},
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"description": "d", "module": "` + secretRepo + `", "package": ["gnupg"], "os_override": {"fedora": {"package": ["gnupg2"]}, "debian": {"package": ["gnupg", "pinentry-curses"]}}}, "reference": {}, "file": {}},
+  "doctor.plugin-doctor": {"identity": "plugin-doctor", "kind": "candy", "repo": "` + doctorRepo + `", "rev": "` + doctorRev + `", "body": {"description": "d", "module": "` + doctorRepo + `"}, "reference": {}, "file": {}},
   "debian.debian-13": {"identity": "debian-13", "kind": "os", "body": {"description": "d", "family": "debian", "package_manager": "apt", "init": {}}, "reference": {}, "file": {}},
   "ubuntu.ubuntu-26-04": {"identity": "ubuntu-26-04", "kind": "os", "body": {"description": "d", "family": "ubuntu", "inherit": ["debian"], "package_manager": "apt", "init": {}}, "reference": {}, "file": {}},
   "fedora.fedora-43": {"identity": "fedora-43", "kind": "os", "body": {"description": "d", "family": "fedora", "package_manager": "dnf", "init": {}}, "reference": {}, "file": {}},
   "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch", "package_manager": "pacman", "init": {}}, "reference": {}, "file": {}}
 }`
+
+// closureJSON is the plugin closure core resolved for storeNodes (D-PLUG-6): the secret and
+// doctor plugins, each with its word-role key.
+const closureJSON = `{"plugin": [
+  {"word": "secret", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "via": [[]], "provide": ["type:secret"], "used": true, "run": "binary"},
+  {"word": "doctor", "repo": "` + doctorRepo + `", "rev": "` + doctorRev + `", "via": [[]], "provide": ["subcommand:doctor"], "used": true, "run": "binary"}
+]}`
+
+// closure decodes a #ClosureOutput answer into its plugin list.
+func closure(t *testing.T, raw string) []spec.ClosurePlugin {
+	t.Helper()
+	var out spec.ClosureOutput
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		t.Fatalf("decode the closure answer: %v", err)
+	}
+	if out.Plugin == nil {
+		t.Fatalf("closure %s: no plugin list", raw)
+	}
+	return out.Plugin
+}
 
 // nodeSet decodes a #NodeSet answer.
 func nodeSet(t *testing.T, raw string) spec.NodeSet {
@@ -68,45 +94,50 @@ func testPackaging() *spec.Packaging {
 	}
 }
 
-// Each package format resolves its plugins' packages against its own os node (D-CANDY-6): the
-// debian node for deb, the fedora node for rpm, the arch node for pac, the first os_override key
-// that names the node standing in the list's place.
-func TestTheOsNodeFollowsTheFormat(t *testing.T) {
+// The os node the call names with --os is the one the plugins' packages resolve against (D-SRC-2):
+// its own name (debian-13) or its family (debian, fedora, arch) selects it, and the first
+// os_override key that names it stands in the place of the plugin's list (D-CANDY-6).
+func TestTheTargetOsIsTheNamedNode(t *testing.T) {
 	pkg := testPackaging()
-	got, err := resolveVariantPackages("charly", pkg.Variant["charly"], []string{"deb", "rpm", "archlinux"}, nodeSet(t, storeNodes))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := map[string][]string{
-		"deb":       {"gnupg", "pinentry-curses"},
-		"rpm":       {"gnupg2"},
-		"archlinux": {"gnupg"},
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("packages = %v, want %v", got, want)
+	for _, c := range []struct {
+		osName, format string
+		want           []string
+	}{
+		{"debian", "deb", []string{"gnupg", "pinentry-curses"}},
+		{"debian-13", "deb", []string{"gnupg", "pinentry-curses"}},
+		{"fedora", "rpm", []string{"gnupg2"}},
+		{"arch", "archlinux", []string{"gnupg"}},
+	} {
+		got, err := resolveVariantPackages("charly", pkg.Variant["charly"], c.osName, []string{c.format}, closure(t, closureJSON), nodeSet(t, storeNodes))
+		if err != nil {
+			t.Errorf("os %s: %v", c.osName, err)
+			continue
+		}
+		if !reflect.DeepEqual(got[c.format], c.want) {
+			t.Errorf("os %s, format %s: packages = %v, want %v", c.osName, c.format, got[c.format], c.want)
+		}
 	}
 }
 
-// A variant's `plugin` list is read like its `depend` list (D-CANDY-6): both name plugins by word.
+// A variant's `plugin` list is read like its `depend` list (D-CANDY-6): both name plugins by word,
+// and the packages resolve against the os node --os names.
 func TestThePluginListIsRead(t *testing.T) {
 	pkg := testPackaging()
-	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"deb", "archlinux"}, nodeSet(t, storeNodes))
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "debian", []string{"deb"}, closure(t, closureJSON), nodeSet(t, storeNodes))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string][]string{"deb": {"gnupg", "pinentry-curses"}, "archlinux": {"gnupg"}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("packages = %v, want %v", got, want)
+	if want := []string{"gnupg", "pinentry-curses"}; !reflect.DeepEqual(got["deb"], want) {
+		t.Errorf("packages = %v, want %v", got["deb"], want)
 	}
 }
 
-// An os node that inherits the debian node's vocabulary resolves the debian override through the
-// inherited word, with no debian node of its own in the load (D-SRC-2):
-// `pac -> arch, rpm -> fedora, deb -> debian (else ubuntu)`.
-func TestDebFallsBackToUbuntuAndInheritsDebian(t *testing.T) {
+// A family name selects its os node; an os node that inherits the debian node's words resolves the
+// debian override through the inherited word even with no debian node in the load (D-SRC-2).
+func TestAFamilyNameSelectsItsOsNodeAndInheritsItsWords(t *testing.T) {
 	pkg := testPackaging()
 	nodes := withoutNodes(t, storeNodes, "debian.debian-13", "fedora.fedora-43", "arch.arch")
-	got, err := resolveVariantPackages("charly", pkg.Variant["charly"], []string{"deb"}, nodes)
+	got, err := resolveVariantPackages("charly", pkg.Variant["charly"], "ubuntu", []string{"deb"}, closure(t, closureJSON), nodes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,114 +146,158 @@ func TestDebFallsBackToUbuntuAndInheritsDebian(t *testing.T) {
 	}
 }
 
-// A format whose os node the load does not hold is an error naming the format; nothing is built on
-// a guess.
-func TestAMissingOsNodeNamesTheFormat(t *testing.T) {
+// An os name the load does not hold is an error naming it; nothing is built on a guess.
+func TestAMissingOsNodeNamesTheArgument(t *testing.T) {
 	pkg := testPackaging()
-	_, err := resolveVariantPackages("charly", pkg.Variant["charly"], []string{"rpm"}, withoutNodes(t, storeNodes, "debian.debian-13", "ubuntu.ubuntu-26-04", "fedora.fedora-43", "arch.arch"))
-	if err == nil || !strings.Contains(err.Error(), "rpm") || !strings.Contains(err.Error(), "fedora") {
-		t.Errorf("err = %v, want one naming the format rpm and the fedora os node", err)
+	_, err := resolveVariantPackages("charly", pkg.Variant["charly"], "solaris", []string{"deb"}, closure(t, closureJSON), nodeSet(t, storeNodes))
+	if err == nil || !strings.Contains(err.Error(), "solaris") {
+		t.Errorf("err = %v, want one naming solaris", err)
 	}
 }
 
-// A plugin the project's node store does not hold is an error naming it: no package goes out
-// without its plugins' packages.
+// A variant that names plugins asks the call for the target os node with --os: none named is an
+// error saying so (D-LAW-5: no hidden default).
+func TestANamedVariantNeedsTheOsArgument(t *testing.T) {
+	pkg := testPackaging()
+	_, err := resolveVariantPackages("charly", pkg.Variant["charly"], "", []string{"deb"}, closure(t, closureJSON), nodeSet(t, storeNodes))
+	if err == nil || !strings.Contains(err.Error(), "name the target os node or family with --os") {
+		t.Errorf("err = %v, want one naming --os", err)
+	}
+}
+
+// A plugin word the project's plugin closure does not serve is an error naming it (D-PLUG-8): no
+// package goes out without its plugins' packages.
 func TestAMissingPluginIsNamed(t *testing.T) {
 	v := &spec.PackagingVariant{Depend: []string{"doctor", "absent"}}
-	_, err := resolveVariantPackages("charly", v, []string{"deb"}, nodeSet(t, storeNodes))
-	if err == nil || !strings.Contains(err.Error(), "absent") {
-		t.Errorf("err = %v, want one naming the absent plugin", err)
+	_, err := resolveVariantPackages("charly", v, "debian", []string{"deb"}, closure(t, closureJSON), nodeSet(t, storeNodes))
+	if err == nil || !strings.Contains(err.Error(), "absent") || !strings.Contains(err.Error(), "closure") {
+		t.Errorf("err = %v, want one naming the absent plugin and the closure", err)
 	}
 }
 
 // A manager package is no OS package (D-CANDY-6): the plugin's `package:` names OS packages only.
 func TestAManagerPackageIsRefused(t *testing.T) {
-	raw := `{"secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["pip:requests"]}}, "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}}`
+	raw := `{"secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["pip:requests"]}}, "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}}`
 	pkg := testPackaging()
-	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"archlinux"}, nodeSet(t, raw))
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, closureJSON), nodeSet(t, raw))
 	if err == nil || !strings.Contains(err.Error(), "pip:requests") {
 		t.Errorf("err = %v, want one naming the manager package", err)
 	}
 }
 
-// A format with no package-format tag declares no plugin packages, so it resolves no os node
+// A format with no package-format tag declares no plugin packages, so no os is needed for it
 // (D-CANDY-6).
 func TestAFormatWithNoPackageFormatTagNeedsNoOsNode(t *testing.T) {
 	pkg := testPackaging()
-	got, err := resolveVariantPackages("charly", pkg.Variant["charly"], []string{"apk"}, withoutNodes(t, storeNodes, "debian.debian-13", "ubuntu.ubuntu-26-04", "fedora.fedora-43", "arch.arch"))
+	got, err := resolveVariantPackages("charly", pkg.Variant["charly"], "", []string{"apk"}, closure(t, closureJSON), withoutNodes(t, storeNodes, "debian.debian-13", "ubuntu.ubuntu-26-04", "fedora.fedora-43", "arch.arch"))
 	if err != nil || len(got) != 0 {
 		t.Errorf("packages = %v, err = %v, want none and no error", got, err)
 	}
 }
 
-// Two os nodes with one own name are an ambiguity, not a pick: the format fails naming both,
-// and nothing is built on a guess.
+// Two os nodes with one own name are an ambiguity, not a pick: the call fails naming both.
 func TestTwoOsNodesWithANameAreRefused(t *testing.T) {
 	raw := `{
   "a.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "one"}},
   "b.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "two"}},
-  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"]}}
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"]}}
 }`
 	pkg := testPackaging()
-	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"archlinux"}, nodeSet(t, raw))
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, closureJSON), nodeSet(t, raw))
 	if err == nil || !strings.Contains(err.Error(), "2 os nodes named arch") {
 		t.Errorf("err = %v, want one naming both nodes of the arch name", err)
 	}
 }
 
-// Two os nodes of one family are an ambiguity too: the format fails naming them.
+// Two os nodes of one family are an ambiguity too: the call fails naming them.
 func TestTwoOsNodesOfAFamilyAreRefused(t *testing.T) {
 	raw := `{
   "fedora-43.fedora-43": {"identity": "fedora-43", "kind": "os", "body": {"description": "d", "family": "fedora"}},
   "fedora-44.fedora-44": {"identity": "fedora-44", "kind": "os", "body": {"description": "d", "family": "fedora"}},
-  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"]}}
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"]}}
 }`
 	pkg := testPackaging()
-	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"rpm"}, nodeSet(t, raw))
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "fedora", []string{"rpm"}, closure(t, closureJSON), nodeSet(t, raw))
 	if err == nil || !strings.Contains(err.Error(), "family fedora") || !strings.Contains(err.Error(), "fedora-43") || !strings.Contains(err.Error(), "fedora-44") {
 		t.Errorf("err = %v, want one naming the family and both nodes", err)
 	}
 }
 
-// A package format with no os node named for it is refused by name (D-CANDY-6): no pick is
-// invented for a format nobody named.
-func TestAFormatWithNoOsNodeNamedIsRefused(t *testing.T) {
+// An os name the load does not hold is refused by name: no pick is invented for a name nobody
+// supplied.
+func TestANameWithNoOsNodeIsRefused(t *testing.T) {
 	if _, err := targetOS(nil, "apk"); err == nil || !strings.Contains(err.Error(), "apk") {
-		t.Errorf("err = %v, want one naming the format apk", err)
+		t.Errorf("err = %v, want one naming apk", err)
 	}
 }
 
-// Only a plugin candy — one with `module:` — is a plugin by its provided words: a box or candy
-// that provides a word and has no `module:` is not one (D-PLUG-1, D-PROTO-21).
+// Only a plugin candy — one with `module:` — is a plugin: a candy of the same repository with no
+// `module:` is not the plugin's candy, and the command fails telling which repository it sought.
 func TestANonPluginCandyIsNoPlugin(t *testing.T) {
 	raw := `{
-  "web": {"identity": "web", "kind": "candy", "body": {"description": "d", "provide": {"subcommand": {"web": {}}}, "package": ["nginx"]}},
+  "web": {"identity": "web", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"description": "d", "package": ["nginx"]}},
   "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
 }`
-	plugins, _, err := readNodes(nodeSet(t, raw))
+	candies, _, err := readNodes(nodeSet(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := plugins["web"]; ok {
-		t.Errorf("a non-plugin candy was indexed as the plugin web: %v", plugins)
+	if len(candies) != 0 {
+		t.Errorf("a non-plugin candy was taken for a plugin candy: %v", candies)
 	}
-	v := &spec.PackagingVariant{Depend: []string{"web"}}
-	if _, err := resolveVariantPackages("x", v, []string{"archlinux"}, nodeSet(t, raw)); err == nil || !strings.Contains(err.Error(), "web") {
-		t.Errorf("err = %v, want one naming web as missing", err)
+	pkg := testPackaging()
+	_, err = resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, closureJSON), nodeSet(t, raw))
+	if err == nil || !strings.Contains(err.Error(), secretRepo) {
+		t.Errorf("err = %v, want one naming the repository %s", err, secretRepo)
+	}
+}
+
+// A plugin of the closure whose candy the node store does not hold is an error naming the
+// repository (D-PROTO-21).
+func TestAClosurePluginWhoseCandyIsNotInTheStore(t *testing.T) {
+	pkg := testPackaging()
+	nodes := withoutNodes(t, storeNodes, "secret.plugin-secret")
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, closureJSON), nodes)
+	if err == nil || !strings.Contains(err.Error(), "holds no candy") || !strings.Contains(err.Error(), secretRepo) {
+		t.Errorf("err = %v, want one saying the store holds no candy of %s", err, secretRepo)
+	}
+}
+
+// Two closure plugins serving one word are an error naming both repositories; nothing is picked.
+func TestTwoClosurePluginsServingOneWordAreRefused(t *testing.T) {
+	raw := `{"plugin": [
+  {"word": "secret", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "via": [[]], "provide": ["type:secret"], "used": true, "run": "binary"},
+  {"word": "secret", "repo": "github.com/opencharly/plugin-other", "rev": "` + doctorRev + `", "via": [[]], "provide": ["type:secret"], "used": true, "run": "binary"}
+]}`
+	pkg := testPackaging()
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, raw), nodeSet(t, storeNodes))
+	if err == nil || !strings.Contains(err.Error(), secretRepo) || !strings.Contains(err.Error(), "plugin-other") {
+		t.Errorf("err = %v, want one naming both repositories", err)
+	}
+}
+
+// The plugin's candy is matched by its repository and rev: a candy at another rev is not it.
+func TestAPluginCandyIsMatchedByRepoAndRev(t *testing.T) {
+	raw := `{
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + doctorRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	pkg := testPackaging()
+	if _, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, closureJSON), nodeSet(t, raw)); err == nil || !strings.Contains(err.Error(), "holds no candy") || !strings.Contains(err.Error(), secretRepo) {
+		t.Errorf("err = %v, want one saying the store holds no candy of %s at its rev", err, secretRepo)
 	}
 }
 
 // The keys follow an os node's inherited word to the os node of that name and add what that node
-// declares — its family and its own inherited words — in order (D-SRC-2): an override keyed by
-// that node's inherited word applies.
+// declares — its family and its own inherited words — in order (D-SRC-2).
 func TestAnInheritedWordAddsTheNamedOsNodesKeys(t *testing.T) {
 	raw := `{
   "fedora-43.fedora-43": {"identity": "fedora-43", "kind": "os", "body": {"description": "d", "family": "fedora", "inherit": ["rhel"]}},
   "rhel.rhel": {"identity": "rhel", "kind": "os", "body": {"description": "d", "family": "rhelbase", "inherit": ["centos"]}},
-  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"], "os_override": {"centos": {"package": ["gnupg-centos"]}}}}
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"], "os_override": {"centos": {"package": ["gnupg-centos"]}}}}
 }`
 	pkg := testPackaging()
-	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"rpm"}, nodeSet(t, raw))
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "fedora", []string{"rpm"}, closure(t, closureJSON), nodeSet(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,10 +312,10 @@ func TestAnInheritedWordAddsTheNamedOsNodesKeys(t *testing.T) {
 func TestTheFirstMatchingOverrideKeyWins(t *testing.T) {
 	raw := `{
   "ubuntu.ubuntu-26-04": {"identity": "ubuntu-26-04", "kind": "os", "body": {"description": "d", "family": "ubuntu", "inherit": ["debian"]}},
-  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"], "os_override": {"ubuntu": {"package": ["gnupg-ubuntu"]}, "debian": {"package": ["gnupg-debian"]}}}}
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"], "os_override": {"ubuntu": {"package": ["gnupg-ubuntu"]}, "debian": {"package": ["gnupg-debian"]}}}}
 }`
 	pkg := testPackaging()
-	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"deb"}, nodeSet(t, raw))
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "ubuntu", []string{"deb"}, closure(t, closureJSON), nodeSet(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,12 +328,16 @@ func TestTheFirstMatchingOverrideKeyWins(t *testing.T) {
 // package two plugins name, or one plugin lists twice, appears once.
 func TestAPackageIsListedOnce(t *testing.T) {
 	raw := `{
-  "a.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"]}},
-  "b.plugin-clean": {"identity": "plugin-clean", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-clean", "provide": {"subcommand": {"clean": {}}}, "package": ["gnupg", "bash", "gnupg"]}},
+  "a.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"]}},
+  "b.plugin-clean": {"identity": "plugin-clean", "kind": "candy", "repo": "github.com/opencharly/plugin-clean", "rev": "3333333333333333333333333333333333333333", "body": {"module": "github.com/opencharly/plugin-clean", "package": ["gnupg", "bash", "gnupg"]}},
   "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
 }`
+	cl := `{"plugin": [
+  {"word": "secret", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "via": [[]], "provide": ["type:secret"], "used": true, "run": "binary"},
+  {"word": "clean", "repo": "github.com/opencharly/plugin-clean", "rev": "3333333333333333333333333333333333333333", "via": [[]], "provide": ["subcommand:clean"], "used": true, "run": "binary"}
+]}`
 	v := &spec.PackagingVariant{Depend: []string{"secret", "clean"}}
-	got, err := resolveVariantPackages("x", v, []string{"archlinux"}, nodeSet(t, raw))
+	got, err := resolveVariantPackages("x", v, "arch", []string{"archlinux"}, closure(t, cl), nodeSet(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,30 +346,11 @@ func TestAPackageIsListedOnce(t *testing.T) {
 	}
 }
 
-// A word a variant lists in both `plugin:` and `depend:` is one plugin, named once in the refusal
-// when the store does not hold it.
+// A word a variant lists in both `plugin:` and `depend:` is one plugin, named once.
 func TestAWordInBothListsIsNamedOnce(t *testing.T) {
-	v := &spec.PackagingVariant{Plugin: []string{"absent"}, Depend: []string{"absent"}}
-	_, err := resolveVariantPackages("x", v, []string{"deb"}, nodeSet(t, storeNodes))
-	if err == nil || strings.Count(err.Error(), "absent") != 1 {
-		t.Errorf("err = %v, want one naming absent once", err)
-	}
-}
-
-// A word-class `provide:` entry that is not a map is skipped, not a panic: a malformed store
-// answer does not crash the command.
-func TestANonMapProvideEntryIsSkipped(t *testing.T) {
-	raw := `{
-  "a.plugin-doctor": {"identity": "plugin-doctor", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-doctor", "provide": {"subcommand": {"doctor": {}}, "kind": "not-a-map"}, "package": ["gnupg"]}},
-  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
-}`
-	v := &spec.PackagingVariant{Depend: []string{"doctor"}}
-	got, err := resolveVariantPackages("x", v, []string{"archlinux"}, nodeSet(t, raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"gnupg"}; !reflect.DeepEqual(got["archlinux"], want) {
-		t.Errorf("archlinux packages = %v, want %v", got["archlinux"], want)
+	got := namedPlugins(&spec.PackagingVariant{Plugin: []string{"secret"}, Depend: []string{"secret", "doctor"}})
+	if want := []string{"secret", "doctor"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("namedPlugins = %v, want %v", got, want)
 	}
 }
 
@@ -299,10 +359,10 @@ func TestANonMapProvideEntryIsSkipped(t *testing.T) {
 func TestAnEmptyFamilyKeyIsIgnored(t *testing.T) {
 	raw := `{
   "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": ""}},
-  "a.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"], "os_override": {"": {"package": ["gnupg-empty"]}}}}
+  "a.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"], "os_override": {"": {"package": ["gnupg-empty"]}}}}
 }`
 	pkg := testPackaging()
-	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"archlinux"}, nodeSet(t, raw))
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, closureJSON), nodeSet(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,11 +375,11 @@ func TestAnEmptyFamilyKeyIsIgnored(t *testing.T) {
 // (D-CANDY-6).
 func TestAnOverrideWithoutPackagesLeavesThePluginsList(t *testing.T) {
 	raw := `{
-  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"], "os_override": {"arch": {"var": {"FOO": "bar"}}}}},
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"], "os_override": {"arch": {"var": {"FOO": "bar"}}}}},
   "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
 }`
 	pkg := testPackaging()
-	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"archlinux"}, nodeSet(t, raw))
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, closureJSON), nodeSet(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,20 +388,21 @@ func TestAnOverrideWithoutPackagesLeavesThePluginsList(t *testing.T) {
 	}
 }
 
-// A plugin word is compared as it is written (D-NAME-2, D-LAW-1): the provided word is
+// A plugin word is compared as it is written (D-NAME-2, D-LAW-1): the closure serves
 // `release_package`, so a variant naming `release-package` does not find it, and one naming
 // `release_package` does.
 func TestAWordIsComparedAsWritten(t *testing.T) {
 	raw := `{
-  "rel.plugin-generate-packages": {"identity": "plugin-generate-packages", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-generate-packages", "provide": {"subcommand": {"release_package": {}}}, "package": ["gnupg"]}},
+  "rel.plugin-generate-packages": {"identity": "plugin-generate-packages", "kind": "candy", "repo": "github.com/opencharly/plugin-generate-packages", "rev": "` + secretRev + `", "body": {"module": "github.com/opencharly/plugin-generate-packages", "package": ["gnupg"]}},
   "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
 }`
+	cl := `{"plugin": [{"word": "release_package", "repo": "github.com/opencharly/plugin-generate-packages", "rev": "` + secretRev + `", "via": [[]], "provide": ["subcommand:release_package"], "used": true, "run": "binary"}]}`
 	hyphen := &spec.PackagingVariant{Plugin: []string{"release-package"}}
-	if _, err := resolveVariantPackages("shipped", hyphen, []string{"archlinux"}, nodeSet(t, raw)); err == nil || !strings.Contains(err.Error(), "release-package") {
-		t.Errorf("err = %v, want one naming release-package as not in the store", err)
+	if _, err := resolveVariantPackages("shipped", hyphen, "arch", []string{"archlinux"}, closure(t, cl), nodeSet(t, raw)); err == nil || !strings.Contains(err.Error(), "release-package") {
+		t.Errorf("err = %v, want one naming release-package as not served by the closure", err)
 	}
 	exact := &spec.PackagingVariant{Plugin: []string{"release_package"}}
-	got, err := resolveVariantPackages("shipped", exact, []string{"archlinux"}, nodeSet(t, raw))
+	got, err := resolveVariantPackages("shipped", exact, "arch", []string{"archlinux"}, closure(t, cl), nodeSet(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,19 +411,20 @@ func TestAWordIsComparedAsWritten(t *testing.T) {
 	}
 }
 
-// An api name is no plugin word (D-LAW-10): a variant naming an api a plugin provides does not
-// resolve that plugin; only the word role classes do.
+// An api name is no plugin word (D-LAW-10): a variant naming an api a closure plugin provides does
+// not resolve that plugin; only the word role classes do.
 func TestAnApiNameIsNoPluginWord(t *testing.T) {
 	raw := `{
-  "pod.plugin-podman": {"identity": "plugin-podman", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-podman", "provide": {"driver": {"podman": {}}, "api": {"image_load": {}}}, "package": ["gnupg"]}},
+  "pod.plugin-podman": {"identity": "plugin-podman", "kind": "candy", "repo": "github.com/opencharly/plugin-podman", "rev": "` + secretRev + `", "body": {"module": "github.com/opencharly/plugin-podman", "package": ["gnupg"]}},
   "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
 }`
+	cl := `{"plugin": [{"word": "podman", "repo": "github.com/opencharly/plugin-podman", "rev": "` + secretRev + `", "via": [[]], "provide": ["driver:podman", "api:image_load"], "used": true, "run": "binary"}]}`
 	api := &spec.PackagingVariant{Depend: []string{"image_load"}}
-	if _, err := resolveVariantPackages("shipped", api, []string{"archlinux"}, nodeSet(t, raw)); err == nil || !strings.Contains(err.Error(), "image_load") {
+	if _, err := resolveVariantPackages("shipped", api, "arch", []string{"archlinux"}, closure(t, cl), nodeSet(t, raw)); err == nil || !strings.Contains(err.Error(), "image_load") {
 		t.Errorf("err = %v, want one naming image_load as not a plugin word", err)
 	}
 	word := &spec.PackagingVariant{Depend: []string{"podman"}}
-	got, err := resolveVariantPackages("shipped", word, []string{"archlinux"}, nodeSet(t, raw))
+	got, err := resolveVariantPackages("shipped", word, "arch", []string{"archlinux"}, closure(t, cl), nodeSet(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,16 +440,17 @@ func TestTwoOsNodesOfAnAncestorNameAreRefused(t *testing.T) {
   "fedora-43.fedora-43": {"identity": "fedora-43", "kind": "os", "body": {"description": "d", "family": "fedora", "inherit": ["rhel"]}},
   "a.rhel": {"identity": "rhel", "kind": "os", "body": {"description": "d", "family": "one"}},
   "b.rhel": {"identity": "rhel", "kind": "os", "body": {"description": "d", "family": "two"}},
-  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"]}}
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"]}}
 }`
 	pkg := testPackaging()
-	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"rpm"}, nodeSet(t, raw))
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "fedora", []string{"rpm"}, closure(t, closureJSON), nodeSet(t, raw))
 	if err == nil || !strings.Contains(err.Error(), "2 os nodes named rhel") {
 		t.Errorf("err = %v, want one refusing the two rhel nodes", err)
 	}
 }
 
-// storeCore answers the `node` store with storeNodes and refuses every other row.
+// storeCore answers the `node` store with storeNodes and the closure row with closureJSON, and
+// refuses every other row.
 type storeCore struct {
 	pb.UnimplementedCharlyServer
 }
@@ -399,8 +462,12 @@ func (storeCore) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, error) 
 	return &pb.GetOutput{Get: []byte(`{"node":` + storeNodes + `}`)}, nil
 }
 
+func (storeCore) Closure(_ context.Context, _ *pb.ClosureInput) (*pb.ClosureOutput, error) {
+	return &pb.ClosureOutput{Closure: []byte(closureJSON)}, nil
+}
+
 // call runs `charly release-package` through the plugin's own process, as core starts it, with host
-// answering its store reads; it returns the exit status and the combined output.
+// answering its host rows; it returns the exit status and the combined output.
 func call(t *testing.T, host pb.CharlyServer, directory, config string) (int, string) {
 	t.Helper()
 	stream, err := plugintest.Start(t, "./cmd/serve", host).Run(t.Context())
@@ -445,30 +512,28 @@ func call(t *testing.T, host pb.CharlyServer, directory, config string) (int, st
 }
 
 // TestReleasePackageReadsTheNodeStore drives the command through cmd/serve with a host answering
-// the `node` store: the deb package depends on the debian node's packages, the Arch package on the
-// arch node's (D-CANDY-6, D-PROTO-21).
+// the closure row and the `node` store: a deb built for --os debian depends on the debian node's
+// packages, an Arch package built for --os arch on the arch node's (D-CANDY-6, D-PROTO-21).
 func TestReleasePackageReadsTheNodeStore(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), []byte("fixture-packaging:\n    description: d\n    packaging:\n        name: charly\n        format: [deb, pac]\n        depend:\n            deb: [podman]\n            pac: [podman]\n        variant:\n            charly: {depend: [doctor, secret]}\n"), 0o644); err != nil {
-		t.Fatal(err)
+	dir := storeFixture(t)
+	config := func(format, osName, out string) string {
+		return `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","format":["` + format + `"],"os":"` + osName + `","out":"` + out + `"}`
 	}
-	writeFakeBinary(t, dir)
-	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte(ownLicense(t)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	out := filepath.Join(dir, "dist")
-	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","format":["deb","archlinux"],"out":"dist"}`
-	status, said := call(t, storeCore{}, dir, config)
+	status, said := call(t, storeCore{}, dir, config("deb", "debian", "dist-deb"))
 	if status != 0 {
-		t.Fatalf("exit %d: %s", status, said)
+		t.Fatalf("deb: exit %d: %s", status, said)
 	}
-	control := readDebControl(t, filepath.Join(out, "charly_2026.225.1200_amd64.deb"))
+	control := readDebControl(t, filepath.Join(dir, "dist-deb", "charly_2026.225.1200_amd64.deb"))
 	for _, want := range []string{"podman", "gnupg", "pinentry-curses"} {
 		if !strings.Contains(control, want) {
 			t.Errorf("deb control missing %q:\n%s", want, control)
 		}
 	}
-	info, _, _ := readPkg(t, filepath.Join(out, "charly-2026.225.1200-1-x86_64.pkg.tar.zst"))
+	status, said = call(t, storeCore{}, dir, config("archlinux", "arch", "dist-arch"))
+	if status != 0 {
+		t.Fatalf("archlinux: exit %d: %s", status, said)
+	}
+	info, _, _ := readPkg(t, filepath.Join(dir, "dist-arch", "charly-2026.225.1200-1-x86_64.pkg.tar.zst"))
 	for _, want := range []string{"depend = podman", "depend = gnupg"} {
 		if !strings.Contains(info, want) {
 			t.Errorf(".PKGINFO missing %q:\n%s", want, info)
@@ -479,17 +544,17 @@ func TestReleasePackageReadsTheNodeStore(t *testing.T) {
 	}
 }
 
-// A variant naming a plugin the project's node store does not hold fails naming it and writes no
-// output directory.
+// A variant naming a plugin the project's plugin closure does not serve fails naming it and
+// writes no output directory.
 func TestReleasePackageRefusesAPluginTheStoreDoesNotHold(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), []byte("fixture-packaging:\n    packaging:\n        name: charly\n        format: [deb]\n        variant:\n            charly: {plugin: [absent]}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), []byte("fixture-packaging:\n    description: d\n    packaging:\n        name: charly\n        format: [deb]\n        variant:\n            charly: {plugin: [absent]}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte(ownLicense(t)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","format":["deb"],"out":"dist"}`
+	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","format":["deb"],"os":"debian","out":"dist"}`
 	status, said := call(t, storeCore{}, dir, config)
 	if status == 0 || !strings.Contains(said, "absent") {
 		t.Errorf("exit %d, output %q: want a failure naming the absent plugin", status, said)
@@ -499,8 +564,8 @@ func TestReleasePackageRefusesAPluginTheStoreDoesNotHold(t *testing.T) {
 	}
 }
 
-// hostClient answers the `node` store get on the executor core puts on the context of a
-// built-in command in its own process (D-CORE-4, D-PROTO-2).
+// hostClient answers the `node` store and the closure row on the executor core puts on the
+// context of a built-in command in its own process (D-CORE-4, D-PROTO-2).
 type hostClient struct{ pb.CharlyClient }
 
 func (hostClient) Get(_ context.Context, in *pb.GetInput, _ ...grpc.CallOption) (*pb.GetOutput, error) {
@@ -508,6 +573,10 @@ func (hostClient) Get(_ context.Context, in *pb.GetInput, _ ...grpc.CallOption) 
 		return nil, callerror.Errorf("denied", "%s", in.GetGet())
 	}
 	return &pb.GetOutput{Get: []byte(`{"node":` + storeNodes + `}`)}, nil
+}
+
+func (hostClient) Closure(_ context.Context, _ *pb.ClosureInput, _ ...grpc.CallOption) (*pb.ClosureOutput, error) {
+	return &pb.ClosureOutput{Closure: []byte(closureJSON)}, nil
 }
 
 // emptyCore answers the `node` store get with a #StoreValue that lacks the `node` arm.
@@ -520,10 +589,14 @@ func (emptyCore) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, error) 
 	return &pb.GetOutput{Get: []byte(`{}`)}, nil
 }
 
+func (emptyCore) Closure(_ context.Context, _ *pb.ClosureInput) (*pb.ClosureOutput, error) {
+	return &pb.ClosureOutput{Closure: []byte(closureJSON)}, nil
+}
+
 // An answer of the `node` store that lacks the `node` arm is refused naming it; nothing is guessed.
 func TestAnAnswerWithoutTheNodeArmIsRefused(t *testing.T) {
 	dir := storeFixture(t)
-	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","format":["deb"],"out":"dist"}`
+	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","format":["deb"],"os":"debian","out":"dist"}`
 	status, said := call(t, emptyCore{}, dir, config)
 	if status == 0 || !strings.Contains(said, "node") {
 		t.Errorf("exit %d, output %q: want a failure naming the missing node arm", status, said)
@@ -548,11 +621,10 @@ func storeFixture(t *testing.T) string {
 }
 
 // Without --format the command builds the node's declared formats and resolves the plugins'
-// packages for them (D-CANDY-6): the Arch package carries the arch node's packages and the deb
-// package the debian node's.
+// packages for them against --os (D-CANDY-6): both default formats carry the arch node's packages.
 func TestReleasePackageDefaultsTheFormatsBeforeTheNodeRead(t *testing.T) {
 	dir := storeFixture(t)
-	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","out":"dist"}`
+	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","os":"arch","out":"dist"}`
 	status, said := call(t, storeCore{}, dir, config)
 	if status != 0 {
 		t.Fatalf("exit %d: %s", status, said)
@@ -564,10 +636,13 @@ func TestReleasePackageDefaultsTheFormatsBeforeTheNodeRead(t *testing.T) {
 		}
 	}
 	control := readDebControl(t, filepath.Join(dir, "dist", "charly_2026.225.1200_amd64.deb"))
-	for _, want := range []string{"podman", "gnupg", "pinentry-curses"} {
+	for _, want := range []string{"podman", "gnupg"} {
 		if !strings.Contains(control, want) {
 			t.Errorf("deb control missing %q:\n%s", want, control)
 		}
+	}
+	if strings.Contains(control, "pinentry-curses") {
+		t.Errorf("the deb control carries the debian override's package although --os named arch:\n%s", control)
 	}
 }
 
@@ -576,8 +651,9 @@ func TestReleasePackageDefaultsTheFormatsBeforeTheNodeRead(t *testing.T) {
 // host socket in the environment.
 func TestTheInProcessCommandReadsTheNodeStore(t *testing.T) {
 	dir := storeFixture(t)
-	ctx := sdk.ContextWithExecutor(context.Background(), sdk.NewInProcExecutor(hostClient{}, ""))
-	a := argsOf(t, []string{"--candy", "charly.yml", "--binary", "charly", "--version", "2026.225.1200", "--maintainer", "The Hive <packages@example.org>", "--license-file", "LICENSE", "--arch", "amd64", "--format", "deb", "--out", "dist"})
+	header := `{"call_id":"` + strings.Repeat("a", 32) + `","key":"subcommand:release_package","project":"sha256:` + strings.Repeat("b", 64) + `","deadline":"1m"}`
+	ctx := sdk.ContextWithExecutor(sdk.ContextWithCallHeader(context.Background(), []byte(header)), sdk.NewInProcExecutor(hostClient{}, ""))
+	a := argsOf(t, []string{"--candy", "charly.yml", "--binary", "charly", "--version", "2026.225.1200", "--maintainer", "The Hive <packages@example.org>", "--license-file", "LICENSE", "--arch", "amd64", "--format", "deb", "--os", "debian", "--out", "dist"})
 	if err := releasePackage(ctx, sdk.Command{Directory: dir, Stdout: io.Discard, Stderr: io.Discard}, a); err != nil {
 		t.Fatalf("releasePackage in-process: %v", err)
 	}

@@ -31,6 +31,7 @@ charly release-package \
   --out dist/ \
   [--variant full]                   # default: the variant keyed by the packaging name
   [--format deb --format rpm --format archlinux]    # default: the node's format list
+  [--os debian]                      # the os node/family the plugins a variant names resolve against
   [--release 2]                      # a NEW pkgrel for a republished version
   [--homepage https://example.org]
   [--signing-key key.gpg]            # deb/rpm
@@ -49,16 +50,19 @@ charly release-package \
 - **`--format`** lists the nFPM formats to build (`deb`, `rpm`, `archlinux`; the node's
   `format` list holds the tags `deb`, `rpm`, `pac`); without it the formats are those
   the node's `format` list declares.
+- **`--os`** names the os node (or its family) the plugins a variant names resolve their
+  OS packages against — the node's own name, then its family, then the words it inherits,
+  the first `os_override:` key that names it standing in the place of the plugin's
+  `package:` (DESIGN D-SRC-2); required when a variant names plugins.
 - **Depends** of a package is core's own `depend` for the format plus the OS
   packages of the plugins the variant names (DESIGN D-CANDY-6). For a variant that
-  names plugins the command reads core's `node` store (D-PROTO-21): each named
-  plugin is a plugin candy the project imports under its word (`module:` and
-  `provide:`), and each format resolves against its os node — the arch node for
-  pac, the fedora node for rpm, the debian node for deb and the ubuntu node when
-  the load holds no debian node — the first of the node's `os_override:` keys
-  (the node's own name, its family, the words it inherits) standing in the
-  place of the plugin's own `package:`. A missing plugin or os node is an
-  error naming it.
+  names plugins the command resolves each named word through the call project's
+  plugin closure (D-PLUG-8) to its plugin's repository and rev, reads the plugin's
+  candy node from core's `node` store (D-PROTO-21), and resolves its `package:`
+  list against the os node or family `--os` names: the first of the node's
+  `os_override:` keys (the node's own name, its family, the words it inherits)
+  standing in the place of the plugin's own `package:`. A missing plugin, candy
+  or os node is an error naming it.
 
 ## The `packaging` node
 

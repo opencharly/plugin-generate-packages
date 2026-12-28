@@ -12,8 +12,9 @@ Canonical files:
 - `plugin.go` — `NewServer()` / `NewMeta()` /
   `CLIMain` and the `run` row surface.
 - `cli.go` — `releasePackage`: it builds the packages of the call's argument definition and prints their paths.
-- `pluginpackages.go` — the plugins a variant names: read from core's `node` store, resolved per
-  os node. `pluginpackages_test.go` covers it through `plugintest`.
+- `pluginpackages.go` — the plugins a variant names: resolved through core's plugin closure to
+  their candy nodes in the `node` store, resolved against the os node `--os` names.
+  `pluginpackages_test.go` covers it through `plugintest`.
 - `schema/release-package.cue` — the plugin schema: it imports
   `github.com/opencharly/spec/schema` for `schema.#CommandRow` and `schema.#Text`.
 - `testdata/charly.yml` — the e2e packaging fixture.

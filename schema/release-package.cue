@@ -31,6 +31,9 @@ import "github.com/opencharly/spec/schema"
 	// The nFPM formats to build: `deb`, `rpm` or `archlinux` (one --format per format; default: the
 	// packaging node's format list, whose tags are `deb`, `rpm` and `pac`).
 	format?: [...schema.#Text]
+	// The os node or family the plugins a variant names resolve their OS packages against (its
+	// `os_override:` keys); required when a variant names plugins.
+	os?: schema.#Text
 	// The directory the packages are written to.
 	out!: schema.#Text
 	// The GPG key file for deb and rpm.
