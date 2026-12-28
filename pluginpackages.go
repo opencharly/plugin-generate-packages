@@ -174,11 +174,9 @@ func closurePluginOf(closure []spec.ClosurePlugin, word string) (spec.ClosurePlu
 	return spec.ClosurePlugin{}, false, nil
 }
 
-// servesWord reports whether a closure plugin serves word: its own word, or a word-role key.
+// servesWord reports whether a closure plugin's manifest (its `provide` of role words, D-PLUG-12)
+// names word as a word-role key.
 func servesWord(p spec.ClosurePlugin, word string) bool {
-	if string(p.Word) == word {
-		return true
-	}
 	for _, k := range p.Provide {
 		if role, name, ok := strings.Cut(string(k), ":"); ok && wordClasses[role] && name == word {
 			return true
@@ -187,26 +185,24 @@ func servesWord(p spec.ClosurePlugin, word string) bool {
 	return false
 }
 
-// pluginCandyOf is the candy node of the closure plugin: a plugin candy whose project repository is
-// the plugin's, at the plugin's rev when it names one.
+// pluginCandyOf is the candy node of the closure plugin: a plugin candy whose project repository
+// and rev are the plugin's (both exact — a working tree's own candy has no rev, D-REF-9, and a
+// plugin at another rev is another plugin, D-PLUG-8). Two matching candies are an error.
 func pluginCandyOf(candies []pluginCandy, p spec.ClosurePlugin) (candyNode, error) {
 	var found []pluginCandy
 	for _, c := range candies {
-		if c.repo != string(p.Repo) {
-			continue
-		}
-		if p.Rev != "" && c.rev != string(p.Rev) {
+		if c.repo != string(p.Repo) || c.rev != string(p.Rev) {
 			continue
 		}
 		found = append(found, c)
 	}
 	switch len(found) {
 	case 0:
-		return candyNode{}, fmt.Errorf("the node store holds no candy of the plugin %s at rev %s: import its project (D-PROTO-21)", p.Repo, p.Rev)
+		return candyNode{}, fmt.Errorf("the node store holds no candy of the plugin %s at rev %q: import its project (D-PROTO-21)", p.Repo, p.Rev)
 	case 1:
 		return found[0].body, nil
 	default:
-		return candyNode{}, fmt.Errorf("the node store holds %d plugin candies of %s at rev %s: the plugin's candy is ambiguous", len(found), p.Repo, p.Rev)
+		return candyNode{}, fmt.Errorf("the node store holds %d plugin candies of %s at rev %q: the plugin's candy is ambiguous", len(found), p.Repo, p.Rev)
 	}
 }
 

@@ -449,6 +449,76 @@ func TestTwoOsNodesOfAnAncestorNameAreRefused(t *testing.T) {
 	}
 }
 
+// A plugin candy of another repository at the same rev is not the plugin's candy: the repository
+// and the rev both match (D-PLUG-8: one plugin may run at several revs, each (repo, rev) its own).
+func TestAPluginCandyOfAnotherRepoAtTheSameRevIsNotIt(t *testing.T) {
+	raw := `{
+  "other.plugin-other": {"identity": "plugin-other", "kind": "candy", "repo": "github.com/opencharly/plugin-other", "rev": "` + secretRev + `", "body": {"module": "github.com/opencharly/plugin-other", "package": ["nginx"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	pkg := testPackaging()
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, closureJSON), nodeSet(t, raw))
+	if err == nil || !strings.Contains(err.Error(), "holds no candy") || !strings.Contains(err.Error(), secretRepo) {
+		t.Errorf("err = %v, want one saying the store holds no candy of %s", err, secretRepo)
+	}
+}
+
+// A closure plugin without a rev (a working tree's own candy has none, D-REF-9) is matched by the
+// rev-less candy alone: a rev'd candy of the same repository is another plugin, and is not picked.
+func TestARevLessClosurePluginPicksTheRevLessCandy(t *testing.T) {
+	cl := `{"plugin": [{"word": "secret", "repo": "` + secretRepo + `", "via": [[]], "provide": ["type:secret"], "used": true, "run": "binary"}]}`
+	both := `{
+  "a.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"]}},
+  "b.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg-rev"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	pkg := testPackaging()
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, cl), nodeSet(t, both))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gnupg"}; !reflect.DeepEqual(got["archlinux"], want) {
+		t.Errorf("archlinux packages = %v, want %v from the rev-less candy alone", got["archlinux"], want)
+	}
+	revdOnly := `{
+  "b.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg-rev"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	if _, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, cl), nodeSet(t, revdOnly)); err == nil || !strings.Contains(err.Error(), "holds no candy") {
+		t.Errorf("err = %v, want one saying the store holds no rev-less candy", err)
+	}
+}
+
+// Two plugin candies matching the closure plugin (same repository and rev) are an ambiguity,
+// refused rather than picked (D-REF-6: one load may hold a repository at several revs).
+func TestTwoMatchingPluginCandiesAreRefused(t *testing.T) {
+	raw := `{
+  "a.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"]}},
+  "b.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["nginx"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	pkg := testPackaging()
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, closureJSON), nodeSet(t, raw))
+	if err == nil || !strings.Contains(err.Error(), "2 plugin candies") || !strings.Contains(err.Error(), "ambiguous") {
+		t.Errorf("err = %v, want one refusing the two matching candies", err)
+	}
+}
+
+// A word is served only by the closure plugin's manifest — its `provide` of role words (D-PLUG-12):
+// a plugin whose own word names it but whose `provide` names another word does not serve it.
+func TestAWordIsServedOnlyByTheRoleKeys(t *testing.T) {
+	raw := `{
+  "a.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "body": {"module": "` + secretRepo + `", "package": ["gnupg"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	cl := `{"plugin": [{"word": "secret", "repo": "` + secretRepo + `", "rev": "` + secretRev + `", "via": [[]], "provide": ["type:other"], "used": true, "run": "binary"}]}`
+	pkg := testPackaging()
+	_, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], "arch", []string{"archlinux"}, closure(t, cl), nodeSet(t, raw))
+	if err == nil || !strings.Contains(err.Error(), "secret") || !strings.Contains(err.Error(), "closure") {
+		t.Errorf("err = %v, want one saying the closure serves no word secret", err)
+	}
+}
+
 // storeCore answers the `node` store with storeNodes and the closure row with closureJSON, and
 // refuses every other row.
 type storeCore struct {

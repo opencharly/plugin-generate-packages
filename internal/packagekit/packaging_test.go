@@ -65,9 +65,10 @@ func TestParsePackagingRefusesEmptyAndNonMapping(t *testing.T) {
 // other node declares `packaging` (D-CANDY-11): each departure is refused by name.
 func TestParsePackagingRefusesANonConformingNode(t *testing.T) {
 	for name, c := range map[string]struct{ doc, want string }{
-		"no description": {"charly-packaging:\n    packaging:\n        name: charly\n        format: [deb]\n", "description"},
-		"extra field":    {"charly-packaging:\n    description: d\n    packaging:\n        name: charly\n        format: [deb]\n    var: {A: b}\n", "var"},
-		"second node":    {"charly-packaging:\n    description: d\n    packaging:\n        name: charly\n        format: [deb]\nother-packaging:\n    description: e\n    packaging:\n        name: x\n        format: [deb]\n", "other-packaging"},
+		"no description":  {"charly-packaging:\n    packaging:\n        name: charly\n        format: [deb]\n", "description"},
+		"extra field":     {"charly-packaging:\n    description: d\n    packaging:\n        name: charly\n        format: [deb]\n    var: {A: b}\n", "var"},
+		"second node":     {"charly-packaging:\n    description: d\n    packaging:\n        name: charly\n        format: [deb]\nother-packaging:\n    description: e\n    packaging:\n        name: x\n        format: [deb]\n", "other-packaging"},
+		"empty packaging": {"charly-packaging:\n    description: d\n    packaging:\n", "is empty"},
 	} {
 		if _, err := ParsePackaging([]byte(c.doc)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want one naming %q", name, err, c.want)
