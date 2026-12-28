@@ -34,7 +34,7 @@ func releasePackage(ctx context.Context, c sdk.Command, a params.ReleasePackageA
 		return fmt.Errorf("%s: %w", typed, err)
 	}
 	var formats []string
-	for _, f := range a.Formats {
+	for _, f := range a.Format {
 		formats = append(formats, string(f))
 	}
 	if len(formats) == 0 {

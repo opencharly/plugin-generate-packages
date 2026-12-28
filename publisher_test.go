@@ -31,7 +31,7 @@ func publish(t *testing.T, formats, maintainer, license string) (string, error) 
 	}, params.ReleasePackageArgument{
 		Candy: spec.Text(candy), Binary: "charly", Version: "2026.225.1200", Arch: "amd64", Out: "dist",
 		Maintainer: spec.Text(maintainer), Homepage: "https://example.org/charly", License_file: "LICENSE",
-		Formats: []spec.Text{spec.Text(formats)},
+		Format: []spec.Text{spec.Text(formats)},
 	})
 }
 
@@ -90,7 +90,7 @@ func TestThePackagesCarryTheNodesDescription(t *testing.T) {
 	if err := releasePackage(context.Background(), sdk.Command{Directory: dir, Stdout: &out, Stderr: &out}, params.ReleasePackageArgument{
 		Candy: "charly.yml", Binary: "charly", Version: "2026.225.1200", Arch: "amd64", Out: "dist",
 		Maintainer: "The Hive <packages@example.org>", License_file: "LICENSE",
-		Formats: []spec.Text{"deb", "archlinux"},
+		Format: []spec.Text{"deb", "archlinux"},
 	}); err != nil {
 		t.Fatalf("releasePackage: %v\n%s", err, out.String())
 	}

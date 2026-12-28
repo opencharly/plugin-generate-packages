@@ -50,9 +50,9 @@ type ReleasePackageArgument struct {
 	// The variant to build (default: the one keyed by the packaging name).
 	Variant spec.Text `yaml:"variant,omitempty" json:"variant,omitempty"`
 
-	// The nFPM formats to build: `deb`, `rpm` or `archlinux` (one --formats per format; default: the
+	// The nFPM formats to build: `deb`, `rpm` or `archlinux` (one --format per format; default: the
 	// packaging node's format list, whose tags are `deb`, `rpm` and `pac`).
-	Formats []spec.Text `yaml:"formats,omitempty" json:"formats,omitempty"`
+	Format []spec.Text `yaml:"format,omitempty" json:"format,omitempty"`
 
 	// The directory the packages are written to.
 	Out spec.Text `yaml:"out,omitempty" json:"out"`

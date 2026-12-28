@@ -57,10 +57,8 @@ func argsOf(t *testing.T, flags []string) params.ReleasePackageArgument {
 			a.Arch = spec.Text(value)
 		case "--variant":
 			a.Variant = spec.Text(value)
-		case "--formats":
-			for _, f := range strings.Split(value, ",") {
-				a.Formats = append(a.Formats, spec.Text(f))
-			}
+		case "--format":
+			a.Format = append(a.Format, spec.Text(value))
 		case "--out":
 			a.Out = spec.Text(value)
 		case "--signing-key":
@@ -85,7 +83,9 @@ func TestGeneratePackagesE2E(t *testing.T) {
 		"--binary", binary,
 		"--version", "2026.225.1200",
 		"--arch", "amd64",
-		"--formats", "deb,rpm,archlinux",
+		"--format", "deb",
+		"--format", "rpm",
+		"--format", "archlinux",
 		"--out", out,
 	}
 	if err := run(t, args); err != nil {
@@ -117,7 +117,7 @@ func TestGeneratePackagesE2E(t *testing.T) {
 		"--version", "2026.225.1200",
 		"--arch", "amd64",
 		"--variant", "minimal",
-		"--formats", "archlinux",
+		"--format", "archlinux",
 		"--out", minOut,
 	}
 	if err := run(t, args); err != nil {
@@ -226,7 +226,7 @@ func TestGeneratePackagesReleaseFlag(t *testing.T) {
 		"--version", "2026.326.1922",
 		"--release", "2",
 		"--arch", "amd64",
-		"--formats", "archlinux",
+		"--format", "archlinux",
 		"--out", out,
 	}
 	if err := run(t, args); err != nil {
@@ -243,7 +243,7 @@ func TestGeneratePackagesReleaseFlag(t *testing.T) {
 }
 
 // TestGeneratePackagesRefusesRetiredFormats — charly's packages are deb, rpm and pac:
-// the command fails on --formats apk and --formats ipk instead of writing a package.
+// the command fails on --format apk and --format ipk instead of writing a package.
 // The fixture DECLARES both formats, so the refusal comes from the unregistered
 // packagers, not a missing entry.
 func TestGeneratePackagesRefusesRetiredFormats(t *testing.T) {
@@ -256,11 +256,11 @@ func TestGeneratePackagesRefusesRetiredFormats(t *testing.T) {
 			"--binary", binary,
 			"--version", "2026.225.1200",
 			"--arch", "amd64",
-			"--formats", format,
+			"--format", format,
 			"--out", out,
 		})
 		if err == nil {
-			t.Errorf("--formats %s succeeded; want an error (the %s format is retired)", format, format)
+			t.Errorf("--format %s succeeded; want an error (the %s format is retired)", format, format)
 		}
 	}
 }
@@ -293,7 +293,7 @@ func TestReleasePackageWorksWhereItWasTyped(t *testing.T) {
 		Directory: dir, Stdout: &stdout, Stderr: io.Discard,
 	}, params.ReleasePackageArgument{
 		Candy: "charly.yml", Binary: "charly", Version: "2026.225.1200", Arch: "amd64", Out: "dist",
-		Maintainer: "The Hive <packages@example.org>", License_file: "LICENSE", Formats: []spec.Text{"deb"},
+		Maintainer: "The Hive <packages@example.org>", License_file: "LICENSE", Format: []spec.Text{"deb"},
 	})
 	if err != nil {
 		t.Fatal(err)

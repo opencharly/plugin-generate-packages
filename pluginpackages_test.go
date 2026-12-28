@@ -457,7 +457,7 @@ func TestReleasePackageReadsTheNodeStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "dist")
-	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","formats":["deb","archlinux"],"out":"dist"}`
+	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","format":["deb","archlinux"],"out":"dist"}`
 	status, said := call(t, storeCore{}, dir, config)
 	if status != 0 {
 		t.Fatalf("exit %d: %s", status, said)
@@ -489,7 +489,7 @@ func TestReleasePackageRefusesAPluginTheStoreDoesNotHold(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte(ownLicense(t)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","formats":["deb"],"out":"dist"}`
+	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","format":["deb"],"out":"dist"}`
 	status, said := call(t, storeCore{}, dir, config)
 	if status == 0 || !strings.Contains(said, "absent") {
 		t.Errorf("exit %d, output %q: want a failure naming the absent plugin", status, said)
@@ -523,7 +523,7 @@ func (emptyCore) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, error) 
 // An answer of the `node` store that lacks the `node` arm is refused naming it; nothing is guessed.
 func TestAnAnswerWithoutTheNodeArmIsRefused(t *testing.T) {
 	dir := storeFixture(t)
-	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","formats":["deb"],"out":"dist"}`
+	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","format":["deb"],"out":"dist"}`
 	status, said := call(t, emptyCore{}, dir, config)
 	if status == 0 || !strings.Contains(said, "node") {
 		t.Errorf("exit %d, output %q: want a failure naming the missing node arm", status, said)
@@ -547,7 +547,7 @@ func storeFixture(t *testing.T) string {
 	return dir
 }
 
-// Without --formats the command builds the node's declared formats and resolves the plugins'
+// Without --format the command builds the node's declared formats and resolves the plugins'
 // packages for them (D-CANDY-6): the Arch package carries the arch node's packages and the deb
 // package the debian node's.
 func TestReleasePackageDefaultsTheFormatsBeforeTheNodeRead(t *testing.T) {
@@ -577,7 +577,7 @@ func TestReleasePackageDefaultsTheFormatsBeforeTheNodeRead(t *testing.T) {
 func TestTheInProcessCommandReadsTheNodeStore(t *testing.T) {
 	dir := storeFixture(t)
 	ctx := sdk.ContextWithExecutor(context.Background(), sdk.NewInProcExecutor(hostClient{}, ""))
-	a := argsOf(t, []string{"--candy", "charly.yml", "--binary", "charly", "--version", "2026.225.1200", "--maintainer", "The Hive <packages@example.org>", "--license-file", "LICENSE", "--arch", "amd64", "--formats", "deb", "--out", "dist"})
+	a := argsOf(t, []string{"--candy", "charly.yml", "--binary", "charly", "--version", "2026.225.1200", "--maintainer", "The Hive <packages@example.org>", "--license-file", "LICENSE", "--arch", "amd64", "--format", "deb", "--out", "dist"})
 	if err := releasePackage(ctx, sdk.Command{Directory: dir, Stdout: io.Discard, Stderr: io.Discard}, a); err != nil {
 		t.Fatalf("releasePackage in-process: %v", err)
 	}

@@ -1,7 +1,7 @@
 # plugin-generate-packages
 
 The plugin serving the `charly release-package` command: it builds charly's own
-native packages for the package formats `deb`, `rpm` and `pac` (Arch Linux; `--formats`
+native packages for the package formats `deb`, `rpm` and `pac` (Arch Linux; `--format`
 takes the nFPM names `deb`, `rpm` and `archlinux`) from
 the `packaging` node of a charly.yml and the charly binary.
 
@@ -30,7 +30,7 @@ charly release-package \
   --arch amd64 \
   --out dist/ \
   [--variant full]                   # default: the variant keyed by the packaging name
-  [--formats deb --formats rpm --formats archlinux]  # default: the node's format list
+  [--format deb --format rpm --format archlinux]    # default: the node's format list
   [--release 2]                      # a NEW pkgrel for a republished version
   [--homepage https://example.org]
   [--signing-key key.gpg]            # deb/rpm
@@ -46,7 +46,7 @@ charly release-package \
   the packaging `name`). That variant packages as the plain name (`charly`); every
   other variant `<v>` packages as `charly-<v>`. Every variant Provides the plain
   name and Conflicts the other variants of the family.
-- **`--formats`** lists the nFPM formats to build (`deb`, `rpm`, `archlinux`; the node's
+- **`--format`** lists the nFPM formats to build (`deb`, `rpm`, `archlinux`; the node's
   `format` list holds the tags `deb`, `rpm`, `pac`); without it the formats are those
   the node's `format` list declares.
 - **Depends** of a package is core's own `depend` for the format plus the OS
