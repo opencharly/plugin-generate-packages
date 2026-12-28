@@ -15,6 +15,9 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/grpc"
+
+	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/plugintest"
 	"github.com/opencharly/spec/callerror"
 	pb "github.com/opencharly/spec/proto"
@@ -142,10 +145,11 @@ func TestAManagerPackageIsRefused(t *testing.T) {
 	}
 }
 
-// msix takes no OS packages, so it resolves no os node (D-CANDY-6).
-func TestMsixNeedsNoOsNode(t *testing.T) {
+// A format with no package-format tag declares no plugin packages, so it resolves no os node
+// (D-CANDY-6).
+func TestAFormatWithNoPackageFormatTagNeedsNoOsNode(t *testing.T) {
 	pkg := testPackaging()
-	got, err := resolveVariantPackages("charly", pkg.Variant["charly"], []string{"msix"}, withoutNodes(t, storeNodes, "debian.debian-13", "ubuntu.ubuntu-26-04", "fedora.fedora-43", "arch.arch"))
+	got, err := resolveVariantPackages("charly", pkg.Variant["charly"], []string{"apk"}, withoutNodes(t, storeNodes, "debian.debian-13", "ubuntu.ubuntu-26-04", "fedora.fedora-43", "arch.arch"))
 	if err != nil || len(got) != 0 {
 		t.Errorf("packages = %v, err = %v, want none and no error", got, err)
 	}
@@ -224,6 +228,40 @@ func TestAnInheritedWordAddsTheNamedOsNodesKeys(t *testing.T) {
 	}
 	if want := []string{"gnupg-centos"}; !reflect.DeepEqual(got["rpm"], want) {
 		t.Errorf("rpm packages = %v, want %v from the key the inherited rhel node's own inherit adds", got["rpm"], want)
+	}
+}
+
+// An os_override entry that names no packages leaves the plugin's own `package:` list standing
+// (D-CANDY-6).
+func TestAnOverrideWithoutPackagesLeavesThePluginsList(t *testing.T) {
+	raw := `{
+  "secret.plugin-secret": {"identity": "plugin-secret", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-secret", "provide": {"type": {"secret": {}}}, "package": ["gnupg"], "os_override": {"arch": {"var": {"FOO": "bar"}}}}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	pkg := testPackaging()
+	got, err := resolveVariantPackages("shipped", pkg.Variant["shipped"], []string{"archlinux"}, nodeSet(t, raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gnupg"}; !reflect.DeepEqual(got["archlinux"], want) {
+		t.Errorf("archlinux packages = %v, want %v from the plugin's own list", got["archlinux"], want)
+	}
+}
+
+// A plugin word is one word written with underscores or hyphens (D-NAME-2): a variant naming
+// `release-package` finds the plugin whose provided word is `release_package`.
+func TestAWordReadsUnderscoresAsHyphens(t *testing.T) {
+	raw := `{
+  "rel.plugin-generate-packages": {"identity": "plugin-generate-packages", "kind": "candy", "body": {"description": "d", "module": "github.com/opencharly/plugin-generate-packages", "provide": {"subcommand": {"release_package": {}}}, "package": ["gnupg"]}},
+  "arch.arch": {"identity": "arch", "kind": "os", "body": {"description": "d", "family": "arch"}}
+}`
+	v := &spec.PackagingVariant{Plugin: []string{"release-package"}}
+	got, err := resolveVariantPackages("shipped", v, []string{"archlinux"}, nodeSet(t, raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gnupg"}; !reflect.DeepEqual(got["archlinux"], want) {
+		t.Errorf("archlinux packages = %v, want %v", got["archlinux"], want)
 	}
 }
 
@@ -336,6 +374,73 @@ func TestReleasePackageRefusesAPluginTheStoreDoesNotHold(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "dist")); err == nil {
 		t.Error("the refused build wrote its output directory")
+	}
+}
+
+// hostClient answers the `node` store get on the executor core puts on the context of a
+// built-in command in its own process (D-CORE-4, D-PROTO-2).
+type hostClient struct{ pb.CharlyClient }
+
+func (hostClient) Get(_ context.Context, in *pb.GetInput, _ ...grpc.CallOption) (*pb.GetOutput, error) {
+	if string(in.GetGet()) != `{"node":{"kind":["candy","os"]}}` {
+		return nil, callerror.Errorf("denied", "%s", in.GetGet())
+	}
+	return &pb.GetOutput{Get: []byte(`{"node":` + storeNodes + `}`)}, nil
+}
+
+// storeFixture writes the packaging node, the license and a fake binary into a fresh directory.
+func storeFixture(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), []byte("fixture-packaging:\n    description: d\n    packaging:\n        name: charly\n        format: [deb, pac]\n        depend:\n            deb: [podman]\n            pac: [podman]\n        variant:\n            charly: {depend: [doctor, secret]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeFakeBinary(t, dir)
+	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte(ownLicense(t)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// Without --formats the command builds the node's declared formats and resolves the plugins'
+// packages for them (D-CANDY-6): the Arch package carries the arch node's packages and the deb
+// package the debian node's.
+func TestReleasePackageDefaultsTheFormatsBeforeTheNodeRead(t *testing.T) {
+	dir := storeFixture(t)
+	config := `{"candy":"charly.yml","binary":"charly","version":"2026.225.1200","maintainer":"The Hive <packages@example.org>","license_file":"LICENSE","arch":"amd64","out":"dist"}`
+	status, said := call(t, storeCore{}, dir, config)
+	if status != 0 {
+		t.Fatalf("exit %d: %s", status, said)
+	}
+	info, _, _ := readPkg(t, filepath.Join(dir, "dist", "charly-2026.225.1200-1-x86_64.pkg.tar.zst"))
+	for _, want := range []string{"depend = podman", "depend = gnupg"} {
+		if !strings.Contains(info, want) {
+			t.Errorf(".PKGINFO missing %q:\n%s", want, info)
+		}
+	}
+	control := readDebControl(t, filepath.Join(dir, "dist", "charly_2026.225.1200_amd64.deb"))
+	for _, want := range []string{"podman", "gnupg", "pinentry-curses"} {
+		if !strings.Contains(control, want) {
+			t.Errorf("deb control missing %q:\n%s", want, control)
+		}
+	}
+}
+
+// TestTheInProcessCommandReadsTheNodeStore drives releasePackage as core calls the built-in
+// command: in core's own process, with the executor on the context (D-CORE-4, D-PROTO-2) and no
+// host socket in the environment.
+func TestTheInProcessCommandReadsTheNodeStore(t *testing.T) {
+	dir := storeFixture(t)
+	ctx := sdk.ContextWithExecutor(context.Background(), sdk.NewInProcExecutor(hostClient{}, ""))
+	a := argsOf(t, []string{"--candy", "charly.yml", "--binary", "charly", "--version", "2026.225.1200", "--maintainer", "The Hive <packages@example.org>", "--license-file", "LICENSE", "--arch", "amd64", "--formats", "deb", "--out", "dist"})
+	if err := releasePackage(ctx, sdk.Command{Directory: dir, Stdout: io.Discard, Stderr: io.Discard}, a); err != nil {
+		t.Fatalf("releasePackage in-process: %v", err)
+	}
+	control := readDebControl(t, filepath.Join(dir, "dist", "charly_2026.225.1200_amd64.deb"))
+	for _, want := range []string{"podman", "gnupg", "pinentry-curses"} {
+		if !strings.Contains(control, want) {
+			t.Errorf("deb control missing %q:\n%s", want, control)
+		}
 	}
 }
 

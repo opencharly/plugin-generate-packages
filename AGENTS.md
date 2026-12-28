@@ -3,7 +3,7 @@
 Standalone plugin repo owning the `charly release-package` command
 (`subcommand:release_package`). The plugin is the Go module
 `github.com/opencharly/plugin-generate-packages` at the repository root, and the root
-`charly.yml` is its plugin candy: `module:`, `provide:` and the `step:` check (DESIGN §4.1).
+`charly.yml` is its plugin candy: `module:`, `provide:`, `need:` and the `step:` check.
 
 Canonical files:
 

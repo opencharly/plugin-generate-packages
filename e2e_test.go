@@ -65,10 +65,6 @@ func argsOf(t *testing.T, flags []string) params.ReleasePackageArgument {
 			a.Out = spec.Text(value)
 		case "--signing-key":
 			a.Signing_key = spec.Text(value)
-		case "--msix-pfx":
-			a.Msix_pfx = spec.Text(value)
-		case "--msix-logo":
-			a.Msix_logo = spec.Text(value)
 		default:
 			t.Fatalf("unknown flag %s", flags[i])
 		}
@@ -83,7 +79,7 @@ func TestGeneratePackagesE2E(t *testing.T) {
 	binary := writeFakeBinary(t, dir)
 	out := filepath.Join(dir, "dist")
 
-	// Default variant, the three Linux formats (msix is deferred — no Windows binary).
+	// Default variant, the three Linux formats.
 	args := []string{
 		"--candy", "testdata/charly.yml",
 		"--binary", binary,

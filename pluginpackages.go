@@ -79,11 +79,12 @@ func pluginPackages(ctx context.Context, pkg *spec.Packaging, variant string, fo
 	if len(namedPlugins(v)) == 0 {
 		return nil, nil
 	}
-	core, ok := sdk.ExecutorFromContext(ctx)
-	if !ok {
-		if core, err = sdk.ExecutorFromHost(""); err != nil {
-			return nil, callerror.Errorf("unavailable", "%s", err)
-		}
+	// ExecutorForInvoke is the one handle to core's rows for either placement: the built-in
+	// command in core's own process gets the executor on its context (D-CORE-4), a fetched
+	// plugin the host client of its inherited descriptor (D-PROTO-2).
+	core, err := sdk.ExecutorForInvoke(ctx, "")
+	if err != nil {
+		return nil, callerror.Errorf("unavailable", "%s", err)
 	}
 	value, err := core.Get(ctx, spec.StoreKeyWire{Node: &spec.NodeKey{Kind: []spec.Word{"candy", "os"}}})
 	if err != nil {
@@ -116,7 +117,7 @@ func resolveVariantPackages(name string, v *spec.PackagingVariant, formats []str
 	for _, format := range formats {
 		tag := deploykit.PackageFormatForNFPM(format)
 		if tag == "" {
-			continue // a format with no package-format tag (msix) declares no plugin packages (D-CANDY-6)
+			continue // a format with no package-format tag declares no plugin packages (D-CANDY-6)
 		}
 		target, err := targetOS(osNodes, tag)
 		if err != nil {

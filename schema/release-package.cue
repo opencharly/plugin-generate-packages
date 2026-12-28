@@ -32,10 +32,6 @@ import "github.com/opencharly/spec/schema"
 	formats?: [...schema.#Text]
 	// The directory the packages are written to.
 	out!: schema.#Text
-	// The GPG key file for deb and rpm (passphrase: NFPM_PASSPHRASE).
+	// The GPG key file for deb and rpm.
 	signing_key?: schema.#Text
-	// The PFX certificate file for msix (passphrase: NFPM_MSIX_PASSPHRASE).
-	msix_pfx?: schema.#Text
-	// The logo file msix requires.
-	msix_logo?: schema.#Text
 }

@@ -29,9 +29,7 @@ type BuildOptions struct {
 	Variant     string              // the variant name ("" = the one keyed by the packaging name)
 	Formats     []string            // the nFPM formats to build
 	Out         string              // the output dir
-	SigningKey  string              // deb/rpm GPG key file (passphrase via NFPM_PASSPHRASE)
-	MSIXPFX     string              // msix PFX cert file (passphrase via NFPM_MSIX_PASSPHRASE)
-	MSIXLogo    string              // msix logo file (required by the msix packager)
+	SigningKey  string              // deb/rpm GPG key file
 }
 
 // BuildInfo constructs the nfpm.Info for one (format, variant) from the packaging
@@ -78,7 +76,6 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 	// across upgrades instead of being silently swapped for the default:
 	// `charly-minimal` exists to ship fewer plugins, and an upgrade must not
 	// quietly undo that choice.
-	// msix (Windows) has no package-relationship concept and ignores these.
 	var conflicts []string
 	for _, fam := range pkg.PackageNames() {
 		if fam != name {
@@ -121,22 +118,6 @@ func BuildInfo(pkg *spec.Packaging, format string, opts BuildOptions) (info *nfp
 	case "archlinux":
 		info.ArchLinux.Arch = arch
 		info.ArchLinux.Packager = opts.Maintainer // nFPM reads no Maintainer for Arch
-	case "msix":
-		info.MSIX.Arch = arch
-		info.MSIX.Properties.DisplayName = pkg.Name
-		info.MSIX.Properties.PublisherDisplayName = pkg.Name
-		info.MSIX.Properties.Logo = opts.MSIXLogo
-		info.MSIX.Applications = []nfpm.MSIXApplication{{
-			ID:         pkg.Name,
-			Executable: "charly.exe",
-			VisualElements: nfpm.MSIXVisualElements{
-				DisplayName: pkg.Name,
-				Description: opts.Description,
-			},
-		}}
-		if opts.MSIXPFX != "" {
-			info.MSIX.Signature.PFXFile = opts.MSIXPFX
-		}
 	}
 
 	return info, release, nil

@@ -58,8 +58,6 @@ func releasePackage(ctx context.Context, c sdk.Command, a params.ReleasePackageA
 		Packages:    packages,
 		Out:         at(a.Out),
 		SigningKey:  at(a.Signing_key),
-		MSIXPFX:     at(a.Msix_pfx),
-		MSIXLogo:    at(a.Msix_logo),
 	})
 	if err != nil {
 		return fmt.Errorf("%s: build: %w", typed, err)

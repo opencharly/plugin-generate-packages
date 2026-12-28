@@ -2,8 +2,8 @@ repo: opencharly/plugin-generate-packages
 
 plugin-generate-packages:
     description: |-
-        The `release-package` command: builds charly's own native packages (deb, rpm, Arch Linux and
-        msix) from the charly binary and the `packaging:` metadata.
+        The `release-package` command: builds charly's own native packages (deb, rpm and
+        Arch Linux) from the charly binary and the `packaging:` metadata.
     module: github.com/opencharly/plugin-generate-packages
     provide:
         subcommand: {release_package: {}}

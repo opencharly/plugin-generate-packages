@@ -127,61 +127,6 @@ func TestBuildNameVariant(t *testing.T) {
 	}
 }
 
-// TestBuildOneAppliesPassphrases proves the buildOne wiring: the env-var
-// passphrase must reach the nfpm.Info that buildOne constructs (via buildInfo).
-// It fails if the applyPassphrases call is removed from the build path —
-// TestApplyPassphrases alone would not catch that, since it exercises the
-// helper in isolation.
-func TestBuildOneAppliesPassphrases(t *testing.T) {
-	t.Setenv("NFPM_PASSPHRASE", "general")
-	t.Setenv("NFPM_RPM_PASSPHRASE", "rpm-only")
-	binary := fixtureBinary(t)
-	opts := BuildOptions{
-		Binary:  binary,
-		Version: "2026.225.1200",
-		Arch:    "amd64",
-		Variant: "minimal",
-		Out:     t.TempDir(),
-	}
-	deb, release, err := buildInfo(testPackaging(), "deb", opts)
-	t.Cleanup(release)
-	if err != nil {
-		t.Fatalf("buildInfo(deb): %v", err)
-	}
-	if deb.Deb.Signature.KeyPassphrase != "general" {
-		t.Errorf("deb passphrase = %q, want general (from the buildOne wiring)", deb.Deb.Signature.KeyPassphrase)
-	}
-	rpm, release, err := buildInfo(testPackaging(), "rpm", opts)
-	t.Cleanup(release)
-	if err != nil {
-		t.Fatalf("buildInfo(rpm): %v", err)
-	}
-	if rpm.RPM.Signature.KeyPassphrase != "rpm-only" {
-		t.Errorf("rpm passphrase = %q, want rpm-only (per-format override)", rpm.RPM.Signature.KeyPassphrase)
-	}
-}
-
-// TestApplyPassphrases verifies the NFPM_*_PASSPHRASE env vars reach the
-// nfpm.Info signing fields (the struct-direct path skips nFPM's Parse-time
-// env expansion). Precedence: the general NFPM_PASSPHRASE fills deb/rpm,
-// and the per-format override wins.
-func TestApplyPassphrases(t *testing.T) {
-	t.Setenv("NFPM_PASSPHRASE", "general")
-	t.Setenv("NFPM_RPM_PASSPHRASE", "rpm-only")
-	t.Setenv("NFPM_MSIX_PASSPHRASE", "msix-only")
-	info := &nfpm.Info{}
-	applyPassphrases(info)
-	if info.Deb.Signature.KeyPassphrase != "general" {
-		t.Errorf("deb passphrase = %q, want general", info.Deb.Signature.KeyPassphrase)
-	}
-	if info.RPM.Signature.KeyPassphrase != "rpm-only" {
-		t.Errorf("rpm passphrase = %q, want rpm-only (per-format override)", info.RPM.Signature.KeyPassphrase)
-	}
-	if info.MSIX.Signature.KeyPassphrase != "msix-only" {
-		t.Errorf("msix passphrase = %q, want msix-only", info.MSIX.Signature.KeyPassphrase)
-	}
-}
-
 // TestBuildRefusesRetiredFormats — charly's packages are deb, rpm and pac;
 // Alpine (apk) and OpenWrt (ipk) have no registered nFPM packager, so a request
 // for either fails loudly instead of writing a package, though a node's `format`

@@ -54,12 +54,6 @@ type ReleasePackageArgument struct {
 	// The directory the packages are written to.
 	Out spec.Text `yaml:"out,omitempty" json:"out"`
 
-	// The GPG key file for deb and rpm (passphrase: NFPM_PASSPHRASE).
+	// The GPG key file for deb and rpm.
 	Signing_key spec.Text `yaml:"signing_key,omitempty" json:"signing_key,omitempty"`
-
-	// The PFX certificate file for msix (passphrase: NFPM_MSIX_PASSPHRASE).
-	Msix_pfx spec.Text `yaml:"msix_pfx,omitempty" json:"msix_pfx,omitempty"`
-
-	// The logo file msix requires.
-	Msix_logo spec.Text `yaml:"msix_logo,omitempty" json:"msix_logo,omitempty"`
 }

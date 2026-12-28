@@ -1,11 +1,11 @@
 package packagekit
 
-// packaging.go — parse the `packaging:` section from a charly.yml into the
-// spec.Packaging type (yaml v4 into the CUE-generated struct — no hand-transcribed
-// copy). The packaging section is the SINGLE source of truth for all distro-specific
-// package metadata (name, description, per-format deps, variants); the
-// generate-packages plugin reads ONLY this file, never a deps table or PKGBUILD/spec/
-// debian-control.
+// packaging.go — parse the `packaging` node from a charly.yml into the node's
+// description and its spec.Packaging block (yaml v4 into the CUE-generated struct —
+// no hand-transcribed copy): `name`, `format`, `depend` and `variant` (D-CANDY-11,
+// D-CANDY-6). The block is the one source of charly's native-package metadata; the
+// OS packages the plugins a variant names need come from core's `node` store
+// (pluginpackages.go, D-PROTO-21).
 
 import (
 	"fmt"

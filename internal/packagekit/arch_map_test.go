@@ -12,8 +12,6 @@ func TestArchMap(t *testing.T) {
 		{"rpm", "arm64", "aarch64"},
 		{"archlinux", "amd64", "x86_64"},
 		{"archlinux", "arm64", "aarch64"},
-		{"msix", "amd64", "x64"},
-		{"msix", "arm64", "arm64"},
 	}
 	for _, c := range cases {
 		if got := ArchMap(c.format, c.goarch); got != c.want {

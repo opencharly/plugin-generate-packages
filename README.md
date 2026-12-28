@@ -32,7 +32,7 @@ charly release-package \
   [--formats deb --formats rpm --formats archlinux]  # default: the node's format list
   [--release 2]                      # a NEW pkgrel for a republished version
   [--homepage https://example.org]
-  [--signing-key key.gpg]            # deb/rpm; passphrase via NFPM_PASSPHRASE
+  [--signing-key key.gpg]            # deb/rpm
 ```
 
 - **`--candy`** is the file whose packaging node the build reads: its `description`
@@ -97,8 +97,8 @@ the Arch `.PKGINFO` back; `TestTheRepositorySaysWhatThePluginDescribes` starts
 
 ## Layout
 
-- `charly.yml` — the plugin candy at the repository root (DESIGN §4.1): `module:`,
-  `provide:` and the `step:` check.
+- `charly.yml` — the plugin candy at the repository root: `module:`, `provide:`,
+  `need:` and the `step:` check.
 - `plugin.go` (server and meta), `cli.go` (`releasePackage`, the effect),
   `pluginpackages.go`, `schema/release-package.cue`, `cmd/serve/main.go`.
 - `internal/packagekit/` — the packaging library.
