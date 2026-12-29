@@ -1,147 +1,123 @@
 # plugin-generate-packages
 
-The `charly release-package` command plugin — the single packaging engine for
-the nFPM formats deb, rpm, archlinux and msix, driven by the
-`packaging:` section of a charly candy's `charly.yml`.
+The plugin serving the `charly release-package` command: it builds charly's own
+native packages for the package formats `deb`, `rpm` and `pac` (Arch Linux; `--format`
+takes the nFPM names `deb`, `rpm` and `archlinux`) from
+the `packaging` node of a charly.yml and the charly binary.
 
-This plugin is the **command surface only**. Every nFPM/parsing/variant/
-optdepends function lives in [`sdk/packagekit`](https://github.com/opencharly/sdk)
-(the shared nFPM packaging driver), which the plugin calls via
-`packagekit.LoadPackaging` + `packagekit.Build`. The plugin is only the Kong
-grammar + provider wiring.
+The packaging library lives in this repository, in `internal/packagekit`; the
+plugin is its command surface: the argument definition in `schema/release-package.cue` and the run row.
 
 ## What it provides
 
-| Capability | Surface |
+| Word | Surface |
 |---|---|
-| `command:release-package` | the `charly release-package` CLI — build native packages per `packaging:` variant/format |
+| `subcommand:release_package` | the `charly release-package` CLI — build native packages per `packaging` variant and format |
 
 ## How to use it
 
-`charly release-package` reads the `packaging:` section from a charly candy's
-`charly.yml` — the **single metadata source** — and builds native packages for
-the requested formats from that + the CLI flags. No deps table, no PKGBUILD /
-spec / debian-control, no other metadata resource.
+`charly release-package` reads the `packaging` node from a charly.yml — the single
+metadata source (DESIGN D-CANDY-6, D-CANDY-11) — and builds the packages of one
+variant for the requested formats.
 
 ```
 charly release-package \
-  --candy ./candy/charly/charly.yml \
+  --candy ./charly.yml \
   --binary ./bin/charly \
-  --plugins ./plugins \
   --version 2026.225.1200 \
+  --maintainer 'The Hive <packages@example.org>' \
+  --license-file ./LICENSE \
   --arch amd64 \
-  --variant full \
-  --formats deb,rpm,archlinux \
-  --os ubuntu \
   --out dist/ \
-  [--signing-key key.gpg]        # deb/rpm; passphrase via NFPM_PASSPHRASE
-  [--msix-pfx cert.pfx]          # msix (deferred); passphrase via NFPM_MSIX_PASSPHRASE
+  [--variant full]                   # default: the variant keyed by the packaging name
+  [--format deb --format rpm --format archlinux]    # default: the node's format list
+  [--os debian]                      # the os node/family the plugins a variant names resolve against
+  [--release 2]                      # a NEW pkgrel for a republished version
+  [--homepage https://example.org]
+  [--signing-key key.gpg]            # deb/rpm
 ```
 
-- **`--candy` is the package metadata input**: the plugin reads the `packaging:`
-  section from it and builds from that, the flags, and the variant plugins' own
-  candies.
-- **Depends** is the format's own depends plus the OS packages each variant
-  plugin declares in its candy (`<plugin>.candy.yml` in the `--plugins` dir,
-  shipped by the charly release). This is DESIGN D-CANDY-6, implemented by
-  `sdk/packagekit` `PluginDepends`. A listed plugin with no candy fails loudly.
-- **`--os`** names the target OS family (`ubuntu`, `debian`, `arch`, `fedora`, …)
-  that a plugin's OS-level `distro:` sections resolve for. Without it,
-  only OS-agnostic declarations apply, and a plugin declaring an OS-level section
-  fails the build by name rather than having its packages dropped.
+- **`--candy`** is the file whose packaging node the build reads: its `description`
+  is the package description, and its `packaging` block names the formats, core's
+  own depends and the variants.
+- **`--maintainer`** (required) is who publishes the packages; **`--license-file`**
+  (required) is the text of the license they are published under; **`--homepage`**
+  is optional. The Arch package also names the maintainer as its packager.
 - **`--variant`** selects an entry of `packaging.variant` (default: the one keyed by
   the packaging `name`). That variant packages as the plain name (`charly`); every
-  other variant `<v>` packages as `charly-<v>`. The `--plugins` dir is filtered to
-  the variant's `plugin` list; a plugin in its `depend` list contributes its
-  packages to `Depends` without being shipped.
-- **One `--arch` per invocation** — `--binary`/`--plugins` are arch-specific, so a
-  distro workflow loops over `amd64`/`arm64`.
-- A variant naming a plugin absent from `--plugins` fails loudly.
+  other variant `<v>` packages as `charly-<v>`. Every variant Provides the plain
+  name and Conflicts the other variants of the family.
+- **`--format`** lists the nFPM formats to build (`deb`, `rpm`, `archlinux`; the node's
+  `format` list holds the tags `deb`, `rpm`, `pac`); without it the formats are those
+  the node's `format` list declares.
+- **`--os`** names the os node (or its family) the plugins a variant names resolve their
+  OS packages against — the node's own name, then its family, then the words it inherits,
+  the first `os_override:` key that names it standing in the place of the plugin's
+  `package:` (DESIGN D-SRC-2); required when a variant names plugins.
+- **Depends** of a package is core's own `depend` for the format plus the OS
+  packages of the plugins the variant names (DESIGN D-CANDY-6). For a variant that
+  names plugins the command resolves each named word through the call project's
+  plugin closure (D-PLUG-8) to its plugin's repository and rev, reads the plugin's
+  candy node from core's `node` store (D-PROTO-21), and resolves its `package:`
+  list against the os node or family `--os` names: the first of the node's
+  `os_override:` keys (the node's own name, its family, the words it inherits)
+  standing in the place of the plugin's own `package:`. A missing plugin, candy
+  or os node is an error naming it.
 
-## The `packaging:` section
+## The `packaging` node
 
-The `packaging:` section (spec `#Packaging`, DESIGN D-CANDY-6) declares the package
-metadata, what core itself needs per package format (`depend`, keyed `deb`/`rpm`/
-`pac`), one `variant` per package of the family, and per-format metadata that
-is not a dependency (`formats`, keyed by the nFPM format names):
+The node (spec `#Packaging`) declares the node's own `description`, and a
+`packaging` block with the `name`, the `format` list, core's `depend` per package
+format (`deb`/`rpm`/`pac`) and one `variant` per package of the family. A variant
+names plugins by their word: `plugin` are the plugins it ships beside the binary,
+`depend` the others whose packages it brings (DESIGN D-CANDY-6, D-PLUG-11):
 
 ```yaml
-packaging:
-  name: charly
-  description: the charly CLI
-  maintainer: OpenCharly <maintainers@opencharly.ai>
-  homepage: https://opencharly.ai
-  license: MIT
-  depend:
-    deb: [podman]
-    pac: [podman]
-  variant:
-    charly:
-      description: the default plugin set
-      plugin: [plugin-a, plugin-b]
-    minimal:
-      description: the minimal plugin set
-      plugin: [plugin-a]
-  formats:
-    archlinux:
-      optdepends:
-        libvirt: for VM management
+charly-packaging:
+  description: The charly CLI and its native packages.
+  packaging:
+    name: charly
+    format: [deb, rpm, pac]
+    depend:
+      deb: [ca-certificates]
+      rpm: [ca-certificates]
+      pac: [ca-certificates]
+    variant:
+      charly: {depend: [podman, doctor, clean]}
+      minimal: {depend: [podman, doctor]}
 ```
 
 ## Development
 
 ```bash
-cd candy/plugin-generate-packages
-go test ./...   # CLI parse tests + the e2e (builds a package per format + per variant)
+go build ./...
+go test -count=1 ./...
 ```
 
-The e2e drives the full plugin path (`runFromArgs` → Kong parse →
-`runGeneratePackages` → `sdk/packagekit.Build`) against the `testdata/charly.yml`
-fixture and asserts the packages land with the right structure.
-
-## Release
-
-On a `v*` tag push, the release workflow publishes the prebuilt
-`generate-packages-linux-<arch>` binaries (amd64 + arm64, `CGO_ENABLED=0`) + the
-committed `generate-packages.providers` manifest (content:
-`command:release-package`) as release assets. The per-distro package repos
-download the amd64 asset and drop it into `/usr/lib/charly/plugins/` so
-`charly release-package` resolves project-less via `discoverBakedPluginWords`.
-
-## Consuming the Go module — the tag form is not the release tag
-
-The module lives in a repository **subdirectory**, so Go looks for a tag whose
-name is the module's subdirectory path followed by the version:
-
-```
-candy/plugin-generate-packages/v0.<YYYYDDD>.<HHMM>
-```
-
-A bare root tag `v<YYYY.DDD.HHMM>` is **not** consulted for a subdirectory module.
-Both tags are minted at merge on the same merged HEAD; only the root `v*` tag
-triggers the release workflow. The `v0.` major is required because a `major >= 2`
-version would force a `/vN` suffix on the module path, and `<HHMM>` strips leading
-zeros (`0013` → `13`) because semver rejects a leading-zero numeric segment.
+`TestGeneratePackagesE2E` drives `releasePackage` in-process and builds real deb,
+rpm and Arch packages of the `testdata/charly.yml` fixture, reading the Arch
+package back; `TestReleasePackageReadsTheNodeStore` runs the command through
+`cmd/serve` with a host answering the `node` store, and reads the deb control and
+the Arch `.PKGINFO` back; `TestTheRepositorySaysWhatThePluginDescribes` starts
+`cmd/serve` through `plugintest`.
 
 ## Layout
 
-- `candy/plugin-generate-packages/` — the plugin module: `plugin.go` (provider + meta),
-  `cli.go` (the Kong grammar + effect), `schema/release-package.cue`,
-  `testdata/charly.yml`, `cmd/serve/main.go`.
-- `generate-packages.providers` — the committed providers manifest
-  (`command:release-package`).
-- `charly.yml` — the root project manifest (`discover: candy`).
-- `.github/workflows/release.yml` — the release asset publish.
+- `charly.yml` — the plugin candy at the repository root: `module:`, `provide:`,
+  `need:` and the `step:` check.
+- `plugin.go` (server and meta), `cli.go` (`releasePackage`, the effect),
+  `pluginpackages.go`, `schema/release-package.cue`, `cmd/serve/main.go`.
+- `internal/packagekit/` — the packaging library.
+- `testdata/charly.yml` — the e2e fixture.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## Related
 
 - Owning skill: `/charly-internals:go` — the `charly release-package`
-  packaging/release command reference (the plugin's user-facing surface). This
-  candy carries no `skill:` entity of its own; the command is documented by the
-  existing `/charly-internals:go` page, so this is a record, not a gap.
-- [`opencharly/sdk`](https://github.com/opencharly/sdk) — `packagekit`.
-- [`opencharly/charly`](https://github.com/opencharly/charly) — the charly CLI.
+  packaging/release command reference.
+- [`opencharly/spec`](https://github.com/opencharly/spec) — the `#Packaging` shape.
+- [`opencharly/charly`](https://github.com/opencharly/charly) — the charly CLI and its
+  `charly-packaging` node.
 
 ## License
 

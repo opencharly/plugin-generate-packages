@@ -1,0 +1,14 @@
+fixture-packaging:
+    description: |-
+        Test fixture for the release-package plugin e2e: the packaging node of a
+        charly.yml. The binary is fabricated in the test.
+    packaging:
+        name: charly
+        format: [deb, rpm, pac]
+        depend:
+            deb: [podman]
+            rpm: [podman]
+            pac: [podman]
+        variant:
+            charly: {}
+            minimal: {}

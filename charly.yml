@@ -1,3 +1,15 @@
-discover:
-    - path: candy
-      recursive: false
+repo: opencharly/plugin-generate-packages
+
+plugin-generate-packages:
+    description: |-
+        The `release-package` command: builds charly's own native packages (deb, rpm and
+        Arch Linux) from the charly binary and the `packaging:` metadata.
+    module: github.com/opencharly/plugin-generate-packages
+    provide:
+        subcommand: {release_package: {}}
+    need:
+        host: {node: {}}
+    step:
+        - check: the release-package command names the options it takes
+          command: charly release-package --help
+          stdout: {matches: '(?s)--binary.*--version'}

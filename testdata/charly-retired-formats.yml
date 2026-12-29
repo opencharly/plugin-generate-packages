@@ -1,0 +1,15 @@
+fixture-packaging:
+    description: |-
+        Test fixture for TestGeneratePackagesRefusesRetiredFormats: a packaging
+        node whose format list names Alpine (apk) and OpenWrt (ipk), so a refusal
+        comes from the packager, not from a missing format entry.
+    packaging:
+        name: charly
+        format: [deb, rpm, pac, apk, ipk]
+        depend:
+            deb: [podman]
+            rpm: [podman]
+            pac: [podman]
+        variant:
+            charly: {}
+            minimal: {}
